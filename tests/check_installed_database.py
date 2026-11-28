@@ -712,7 +712,14 @@ lua.execute(b'''
     assert(LibQuestieDB.Quest.name(95420)=='Land of Giants')
     assert(LibQuestieDB.Quest.name(95424)=='Might Makes Right')
     local oldLevel,oldRace,oldClass,oldFaction=UnitLevel,UnitRace,UnitClass,UnitFactionGroup
-    local oldCompleted,oldMight,oldActive,oldDone=completed[95420],completed[95424],active,done
+    local nativeGroup=LibQuestieDB.Quest.Get(95183,'preQuestGroup') or {}
+    local needsUnworthy=false
+    for _,id in ipairs(nativeGroup) do
+        assert(id==95424 or id==95425,'Unexpected Step One: Rock prerequisite')
+        if id==95425 then needsUnworthy=true end
+    end
+    local oldCompleted,oldMight,oldUnworthy,oldActive,oldDone=
+        completed[95420],completed[95424],completed[95425],active,done
     UnitLevel=function() return 45 end
     UnitRace=function() return 'Skyborne','Skyborne',96 end
     UnitClass=function() return 'Hunter','HUNTER',3 end
@@ -727,7 +734,7 @@ lua.execute(b'''
         assert((not not seen.Hamur)==wanted,'Actual Hamur introduction gate failed')
         assert((not not seen.Gorgegut)==wanted,'Actual Gorgegut introduction gate failed')
     end
-    completed[95420]=nil; completed[95424]=nil; active={}; done={}; Check(false)
+    completed[95420]=nil; completed[95424]=nil; completed[95425]=nil; active={}; done={}; Check(false)
     local matches=guide.FindQuestMatches('step one',20)
     assert(#matches==1 and matches[1]==95183,'Actual prerequisite search missed screenshot quest')
     guide.OpenQuestGuide(95183)
@@ -741,12 +748,18 @@ lua.execute(b'''
     hints=table.concat(guide.GetPrerequisiteHints(95183),' ')
     assert(hints:find('Might Makes Right',1,true) and hints:find('Clugfist',1,true))
     done[95424]=true; Check(false)
-    active={}; completed[95424]=true; Check(true)
+    active={}; completed[95424]=true; Check(not needsUnworthy)
+    if needsUnworthy then
+        active={95425}; done[95425]=true; Check(false)
+        local remaining=table.concat(guide.GetPrerequisiteHints(95183),' ')
+        assert(remaining:find('Unworthy Champion',1,true))
+        active={}; completed[95425]=true; Check(true)
+    end
     CheckNativeRequirements(95183); CheckNativeRequirements(95420); CheckNativeRequirements(95424)
-    completed[95420],completed[95424],active,done=oldCompleted,oldMight,oldActive,oldDone
+    completed[95420],completed[95424],completed[95425],active,done=oldCompleted,oldMight,oldUnworthy,oldActive,oldDone
     UnitLevel,UnitRace,UnitClass,UnitFactionGroup=oldLevel,oldRace,oldClass,oldFaction
 ''')
-print('Step One: Rock integration: both giver markers wait for Might Makes Right turn-in, with Land of Giants guidance and native requirements preserved.')
+print('Step One: Rock integration: both giver markers wait for native prerequisite turn-ins, with Land of Giants guidance and older-provider fallback preserved.')
 lua.execute(b'''
     local quest=LibQuestieDB.Quest
     assert(quest.name(3504)=='Betrayed' and quest.Get(3504,'requiredLevel')==44
