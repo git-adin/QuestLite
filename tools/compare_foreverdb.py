@@ -86,10 +86,10 @@ for table_key, mode in ((b'chainPrerequisiteOverrides', 'all'), (b'chainAlternat
             'native_group': ids(quest.Get(qid, b'preQuestGroup')), 'forever_sequence': int(row[8]) if row else None})
 for qid, encoded in sorted(forever[b'qfQuests'].items()):
     row = fields(encoded)
-    if len(row) not in (10, 11, 12, 13):
+    if len(row) not in (10, 11, 12, 13, 14, 15):
         raise ValueError(f'Unsupported ForeverDB quest row schema for {qid}: {len(row)} fields')
     title, level, minimum, _, starts, ends, witnesses, new, previous, _ = row[:10]
-    # Inferred side is optional. The later offer-floor and class observations
+    # Inferred side is optional. The later offer-floor, class and prerequisite observations
     # do not change the indexes used for this report.
     side_hint = row[10] if len(row) >= 11 else ''
     common = {'id': qid, 'title': title or string(quest.name(qid)) or f'Quest {qid}', 'witnesses': int(witnesses), 'new': new == '1', 'inferred_side': side_hint}
