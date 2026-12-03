@@ -68,9 +68,10 @@ local function GetPanel()
     panel:RegisterForDrag("LeftButton")
     panel:SetScript("OnDragStart", function(self) self:StartMoving() end)
     panel:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
-    panel:SetBackdrop({bgFile="Interface\\DialogFrame\\UI-DialogBox-Background",
+    panel:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8",
         edgeFile="Interface\\Tooltips\\UI-Tooltip-Border", tile=true, tileSize=16, edgeSize=16,
         insets={left=4,right=4,top=4,bottom=4}})
+    panel:SetBackdropColor(.025,.02,.015,.97)
     Text(panel, "QuestLite", "GameFontNormalLarge", 20, -17)
     Text(panel, "Quest maps and a clear path to your next pickup", nil, 20, -42)
     Button(panel, "X", 650, -12, 30, function() panel:Hide() end)
@@ -128,12 +129,28 @@ local function GetPanel()
     end)
     panel.guideInfo = Text(guide, "", nil, 24, -187, 650)
     panel.guideModes={}
-    for index,mode in ipairs({"prereqs","next"}) do
-        panel.guideModes[mode]=Button(guide,mode=="next" and "Next in chain" or "Prerequisites",
+    for index,mode in ipairs({"prereqs","next","details"}) do
+        panel.guideModes[mode]=Button(guide,mode=="details" and "Details" or mode=="next" and "Next in chain" or "Prerequisites",
             24+(index-1)*180,-239,170,function()
                 panel.guideMode=mode; panel.page=1; Render()
             end)
     end
+    panel.questLink=Button(guide,"Quest link",564,-239,110,function()
+        if not panel.selected then return end
+        local link=ns.GetQuestLink(panel.selected)
+        if link then
+            if IsShiftKeyDown and IsShiftKeyDown() and ChatEdit_InsertLink and ChatEdit_InsertLink(link) then return end
+            ns.Print(link)
+        end
+    end)
+    panel.detailsScroll=CreateFrame("ScrollFrame",nil,guide,"UIPanelScrollFrameTemplate")
+    panel.detailsScroll:SetPoint("TOPLEFT",guide,"TOPLEFT",24,-279)
+    panel.detailsScroll:SetSize(630,220)
+    local content=CreateFrame("Frame",nil,panel.detailsScroll)
+    content:SetSize(625,220)
+    panel.detailsScroll:SetScrollChild(content)
+    panel.detailsText=Text(content,"",nil,0,0,620)
+    panel.detailsContent=content
     panel.rows = {}
     for index=1,PER_PAGE do
         local y = -279-(index-1)*56
@@ -155,13 +172,14 @@ local function GetPanel()
     Button(panel, "Refresh markers", 177, -546, 145, function() ns.RequestMap(nil,"FORCE_REFRESH") end)
     Button(panel, "Close", 574, -546, 100, function() panel:Hide() end)
     panel:SetScript("OnHide", function(self) self.search:ClearFocus(); self:StopMovingOrSizing() end)
+    panel:RegisterEvent("UPDATE_FACTION")
     panel:RegisterEvent("QUEST_TURNED_IN")
     panel:RegisterEvent("QUEST_LOG_UPDATE")
     panel:SetScript("OnEvent", function(self, event)
         if self:IsShown() and self.tab=="guide" and self.selected then
             if event=="QUEST_TURNED_IN" then self.chainKey=nil end
             local key=ns.GetMapStateKey(true)
-            if event=="QUEST_TURNED_IN" or key~=self.routeKey then Render() end
+            if event=="QUEST_TURNED_IN" or event=="UPDATE_FACTION" or key~=self.routeKey then Render() end
         end
     end)
     if UISpecialFrames then table.insert(UISpecialFrames,"QuestLiteOptions") end
@@ -207,7 +225,19 @@ Render = function()
     for mode,button in pairs(panel.guideModes) do
         button:SetShown(panel.selected~=nil)
         button:SetText((panel.guideMode==mode and "|cffffd100" or "|cffffffff")
-            .. (mode=="next" and "Next in chain" or "Prerequisites").."|r")
+            .. (mode=="details" and "Details" or mode=="next" and "Next in chain" or "Prerequisites").."|r")
+    end
+    local details=panel.selected~=nil and panel.guideMode=="details"
+    panel.questLink:SetShown(panel.selected~=nil)
+    panel.detailsScroll:SetShown(details)
+    if details then
+        local text=ns.GetQuestDetailsText(panel.selected)
+        panel.detailsText:SetText(text)
+        local height=panel.detailsText.GetStringHeight and panel.detailsText:GetStringHeight() or (#text/70*14)
+        panel.detailsContent:SetHeight(math.max(220,height+16))
+        if panel.detailsQuest~=panel.selected then panel.detailsScroll:SetVerticalScroll(0) end
+        panel.detailsQuest=panel.selected
+        entries={}
     end
     local pages=math.max(1,math.ceil(#entries/PER_PAGE))
     panel.page=math.max(1,math.min(panel.page or 1,pages))
@@ -230,6 +260,7 @@ Render = function()
     end
     panel.previous:SetShown(panel.page>1)
     panel.next:SetShown(panel.page<pages)
+    panel.pageText:SetShown(not details)
     panel.pageText:SetText("Page "..panel.page.." of "..pages..(truncated and " | More quests or steps omitted." or ""))
 end
 

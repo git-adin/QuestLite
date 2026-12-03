@@ -275,13 +275,15 @@ class AddonTests(unittest.TestCase):
             local standing=-1
             C_Reputation={GetFactionDataByID=function(id) assert(id==576); return {currentStanding=standing} end}
             local count=0
-            for id in pairs(ns.questReputationRequirements) do
+            for id,rule in pairs(ns.questReputationRequirements) do
+                if rule.minimum[1]==576 then
                 count=count+1; quests[id]={}
                 standing=-1; assert(not ns.test.Eligible(id,p))
                 standing=0; assert(ns.test.Eligible(id,p),'Neutral threshold incorrect')
                 standing=3000; assert(ns.test.Eligible(id,p))
                 standing=nil; assert(not ns.test.Eligible(id,p))
                 standing=0/0; assert(not ns.test.Eligible(id,p))
+            end
             end
             assert(count==18)
             for _,id in ipairs({86746,86747}) do
@@ -774,6 +776,554 @@ class AddonTests(unittest.TestCase):
             end
             before=#messages; Fire('QUEST_ACCEPTED',1,200)
             assert(#messages==before+1,'Bounded session suppression never evicted old entries')
+        """)
+
+    def test_details_deduplicates_objectives_and_trusts_active_character_eligibility(self):
+        self.check("""
+            quests[100]={name='Active restricted quest',requiredRaces=2,requiredClasses=8,objectivesText={'Go to the keeper.'}}
+            active={100}
+            GetQuestLogQuestText=function() return 'Story text.','Go to the keeper.' end
+            C_QuestLog.GetQuestObjectives=function() return {{text='Go to the keeper.'},{text='  Go to the keeper.  '},{text='0/1 Token'}} end
+            local text=ns.GetQuestDetailsText(100)
+            local _,count=text:gsub('Go to the keeper%.','')
+            assert(count==1,'Quest log summary and progress duplicated')
+            assert(text:find('0/1 Token',1,true),'Distinct objective progress lost')
+            assert(text:find('already accepted in your quest log',1,true))
+            assert(not text:find('does not match this character',1,true),'Accepted quest falsely labeled ineligible')
+            ns.OpenQuestGuide(100,'details')
+            assert(QuestLiteOptions.detailsScroll:IsShown())
+            for _,row in ipairs(QuestLiteOptions.rows) do assert(not row.button:IsShown() and not row.detail:IsShown()) end
+            active={}; completed[100]=true
+            assert(ns.GetQuestDetailsText(100):find('quest already completed',1,true))
+            completed[100]=nil
+            assert(ns.GetQuestDetailsText(100):find('does not match this character',1,true),'Unaccepted restriction was erased')
+        """)
+
+    def test_veteran_branches_are_exclusive_and_guide_keeps_only_chosen_route(self):
+        self.check("""
+            quests[96550]={name='Battle Recall'}
+            quests[92101]={name='Lifted by Legacy',preQuestSingle={96550}}
+            quests[93510]={name='Wake Memories',preQuestSingle={96550}}
+            completed[96550]=true
+            local p={level=60,race=1,class=1,active={},skills={},skillsKnown=true}
+            assert(not ns.test.Eligible(93510,p),'Unconfirmed branch pickup advertised')
+            p.confirmed={[93510]=true}; assert(ns.test.Eligible(93510,p)); p.confirmed=nil
+            active={92101}; p.active={[92101]=true}
+            assert(not ns.test.Eligible(93510,p),'Wake Memories shown while Lifted by Legacy active')
+            local steps=ns.GetNextChainSteps(96550)
+            assert(#steps==1 and steps[1].id==92101 and steps[1].action=='In quest log')
+            active={}; completed[92101]=true; p.active={}
+            assert(not ns.test.Eligible(93510,p))
+            steps=ns.GetNextChainSteps(96550); assert(#steps==1 and steps[1].id==92101)
+            completed[92101]=nil
+            steps=ns.GetNextChainSteps(96550)
+            assert(#steps==2 and steps[1].action=='Alternative follow-up' and steps[2].action=='Alternative follow-up')
+            active={93510}; completed[93510]=nil; p.active={[93510]=true}
+            assert(not ns.test.Eligible(92101,p))
+            assert(ns.GetQuestSummary(93510).availabilityNote:find('Embroidered Scabbard',1,true))
+            assert(not quests[93510].exclusiveTo and not quests[92101].exclusiveTo,'Provider exclusivity changed')
+        """)
+
+    def test_barkskin_exact_neutral_gate_live_reputation_and_unknown_unlocks(self):
+        self.check("""
+            UnitLevel=function() return 60 end
+            npcs[256650]={name='Elder Pinespeaker',spawns={[12]={{22,30}}}}
+            for _,id in ipairs({93833,95108,96666}) do
+                quests[id]={name='Pinespeaker quest',startedBy={{256650}},finishedBy={{256650}}}
+            end
+            local standing=-1
+            C_Reputation={GetFactionDataByID=function() return {name='Barkskin Burrow',currentStanding=standing} end}
+            local p={level=60,race=1,class=1,active={},skills={},skillsKnown=true}
+            assert(not ns.test.Eligible(93833,p),'Wicked Wisdom offered before Neutral')
+            local text,meets=ns.GetQuestReputationText(93833)
+            assert(not meets and text:find('requires Neutral; current Unfriendly (2999/3000)',1,true))
+            EnableMinimapMock(); ns.InitMinimap()
+            local function Check(wanted)
+                local world,mini=false,false
+                for _,pin in ipairs(WorldMapFrame.pins) do if pin.quests[93833] then world=true end end
+                for _,pin in pairs(ns.testMinimapActive) do if pin.data.quests[93833] then mini=true end end
+                assert(world==wanted and mini==wanted,'Exact rep gate differs between maps')
+            end
+            Fire('UPDATE_FACTION'); Tick(140); Check(false)
+            ns.OpenQuestGuide(93833,'details')
+            assert(QuestLiteOptions.detailsText:GetText():find('current Unfriendly',1,true))
+            standing=0; Fire('UPDATE_FACTION'); Tick(140); Check(true)
+            assert(QuestLiteOptions.detailsText:GetText():find('current Neutral (0/3000)',1,true),'Open details did not refresh on reputation gain')
+            for _,id in ipairs({95108,96666}) do
+                assert(not ns.test.Eligible(id,p),'Unknown exact unlock advertised from minimum floor')
+                p.confirmed={[id]=true}; assert(ns.test.Eligible(id,p)); p.confirmed=nil
+            end
+            quests[93833].requiredMinRep={2747,3000}
+            assert(not ns.test.Eligible(93833,p),'Stronger native requirement ignored')
+            assert(ns.GetQuestReputationText(93833):find('requires Friendly',1,true))
+            C_Reputation=nil
+            GetFactionInfoByID=function() return 'Barkskin Burrow','',5,3000,9000,3001 end
+            assert(ns.GetQuestReputationText(93833):find('current Friendly (1/6000)',1,true))
+            GetFactionInfoByID=nil
+            text,meets=ns.GetQuestReputationText(93833)
+            assert(not meets and text:find('current unknown',1,true))
+        """)
+
+    def test_meet_elders_turnin_unlocks_three_followups_on_both_maps(self):
+        self.check("""
+            UnitLevel=function() return 60 end
+            npcs[10]={name='Burrow giver',spawns={[12]={{22,30}}}}
+            quests[91697]={name='Meet the Elders',startedBy={{10}},finishedBy={{10}}}
+            local ids={93825,93826,93827}
+            for _,id in ipairs(ids) do quests[id]={name='Follow-up',startedBy={{10}}} end
+            C_Reputation={GetFactionDataByID=function() return {currentStanding=-1000} end}
+            EnableMinimapMock(); ns.InitMinimap()
+            local function Check(wanted)
+                for _,id in ipairs(ids) do
+                    local world,mini=false,false
+                    for _,pin in ipairs(WorldMapFrame.pins) do if pin.quests[id] then world=true end end
+                    for _,pin in pairs(ns.testMinimapActive) do if pin.data.quests[id] then mini=true end end
+                    assert(world==wanted and mini==wanted,'Meet Elders prerequisite differs between maps')
+                end
+            end
+            ns.RequestMap(nil,'FORCE_REFRESH'); Tick(140); Check(false)
+            active={91697}; done[91697]=true; Fire('QUEST_LOG_UPDATE'); Tick(140); Check(false)
+            completed[91697]=true; active={}; done={}
+            Fire('QUEST_TURNED_IN',91697); Tick(140); Check(true)
+            quests[93825].preQuestSingle={999}
+            local p={level=60,race=1,class=1,active={},skills={},skillsKnown=true}
+            assert(not ns.test.Eligible(93825,p),'Native prerequisites did not win')
+            assert(not quests[93826].preQuestSingle,'Provider prerequisites mutated')
+        """)
+
+    def test_veteran_referral_requires_actual_offer_not_just_same_named_npc(self):
+        self.check("""
+            UnitLevel=function() return 60 end
+            npcs[255009]={name='Veteran of the Third War',spawns={[12]={{22,30}}}}
+            npcs[255038]={name='Veteran of the Third War',spawns={[12]={{22,30}}}}
+            objects[654121]={name='Embroidered Scabbard',spawns={[12]={{22,30}}}}
+            quests[92100]={name='Anywhere But Here',startedBy={{255009}},finishedBy={{},{654121}}}
+            EnableMinimapMock(); ns.InitMinimap()
+            local function Check(wanted,ready)
+                local world,mini=false,false
+                for _,pin in ipairs(WorldMapFrame.pins) do
+                    local row=pin.quests[92100]
+                    if row then world=true; assert(row.kind==(ready and 'turnin' or 'pickup')) end
+                end
+                for _,pin in pairs(ns.testMinimapActive) do if pin.data.quests[92100] then mini=true end end
+                assert(world==wanted and mini==wanted,'Veteran conditional pickup differs between maps')
+            end
+            ns.RequestMap(nil,'FORCE_REFRESH'); Tick(140); Check(false)
+            local npc=255038
+            UnitGUID=function() return 'Creature-0-1-0-0-'..npc..'-000001' end
+            C_GossipInfo={GetAvailableQuests=function() return {} end}
+            Fire('GOSSIP_SHOW'); Tick(140); Check(false)
+            npc=255009; Fire('GOSSIP_SHOW'); Tick(140); Check(false)
+            C_GossipInfo.GetAvailableQuests=function() return {{questID=92100}} end
+            Fire('GOSSIP_SHOW'); Tick(140); Check(true)
+            C_GossipInfo.GetAvailableQuests=function() return {} end
+            Fire('GOSSIP_SHOW'); Tick(140); Check(false)
+            ns.db.filterAvailable=false; ns.RequestMap(nil,'FORCE_REFRESH'); Tick(140); Check(true)
+            ns.db.filterAvailable=true; active={92100}; done[92100]=true
+            Fire('QUEST_LOG_UPDATE'); Tick(140); Check(true,true)
+            assert(ns.GetQuestSummary(92100).availabilityNote:find('actual quest offer',1,true))
+            assert(quests[92100].startedBy[1][1]==255009 and not quests[92100].preQuestSingle)
+        """)
+
+    def test_hyjal_tiala_and_marn_conditional_pickups_need_their_own_offers(self):
+        self.check("""
+            UnitLevel=function() return 60 end
+            local ids={99670,96301}
+            local giver=40833
+            npcs[40833]={name='Tiala Whitemane',spawns={[12]={{22,30}}}}
+            npcs[264795]={name='Marn Euhorn',spawns={[12]={{22,30}}}}
+            quests[99670]={name='Return to Jereman',startedBy={{40833}},finishedBy={{40833}}}
+            quests[96301]={name='Power Wash',startedBy={{264795}},finishedBy={{264795}},sourceItemId=500}
+            quests[92017]={name='Cleansing Winds',startedBy={{264795}},finishedBy={{264795}}}
+            EnableMinimapMock(); ns.InitMinimap()
+            local function Check(first,second,keepOffer,turnin)
+                ns.RequestMap(nil,keepOffer and 'MAP_OPEN' or 'FORCE_REFRESH'); Tick(140)
+                for i,id in ipairs(ids) do
+                    local wanted=i==1 and first or i==2 and second
+                    local world,mini=false,false
+                    for _,pin in ipairs(WorldMapFrame.pins) do
+                        if pin.quests[id] then world=true; if turnin then assert(pin.quests[id].kind=='turnin') end end
+                    end
+                    for _,pin in pairs(ns.testMinimapActive) do
+                        if pin.data.quests[id] then mini=true; if turnin then assert(pin.data.quests[id].kind=='turnin') end end
+                    end
+                    assert(world==wanted and mini==wanted,'Conditional Hyjal pickup leaked: '..id)
+                end
+            end
+            Check(false,false)
+            -- Related stories are guidance, not invented hard prerequisites.
+            for _,id in ipairs({96930,96931,92169,92833,93444}) do completed[id]=true end
+            Check(false,false)
+            local offered={{questID=99670}}
+            UnitGUID=function() return 'Creature-0-1-0-0-'..giver..'-000001' end
+            C_GossipInfo={GetAvailableQuests=function() return offered end}
+            Fire('GOSSIP_SHOW'); Tick(140); Check(true,false,true)
+            offered={}; Fire('GOSSIP_SHOW'); Tick(140); Check(false,false,true)
+            giver=264795; offered={{questID=96301},{questID=92017}}
+            Fire('GOSSIP_SHOW'); Tick(140); Check(false,true,true)
+            assert(ns.GetQuestSummary(99670).availabilityNote:find('Capricious Corvid',1,true))
+            assert(ns.GetQuestSummary(96301).availabilityNote:find('Bait the Beast',1,true))
+            offered={}; Fire('GOSSIP_SHOW'); Tick(140); Check(false,false,true)
+            ns.db.filterAvailable=false; Check(true,true)
+            ns.db.filterAvailable=true; active={99670,96301}; done[99670]=true; done[96301]=true
+            Check(true,true,false,true)
+            assert(quests[96301].requiredSourceItems==nil,'Provided heart became an inventory pickup gate')
+            -- New native prerequisites still take priority over observed offers.
+            active={}; done={}; quests[96301].preQuestSingle={1234}
+            offered={{questID=96301}}; Fire('GOSSIP_SHOW'); Tick(140); Check(false,false,true)
+            completed[1234]=true
+            Fire('GOSSIP_SHOW'); Tick(140); Check(false,true,true)
+        """)
+
+    def test_all_barkskin_interior_pickups_include_fennar_and_preserve_outside_quests(self):
+        self.check("""
+            UnitLevel=function() return 60 end
+            local p={level=60,race=1,class=1,active={},skills={},skillsKnown=true}
+            local standing=-3001
+            C_Reputation={GetFactionDataByID=function(id) assert(id==2747); return {currentStanding=standing} end}
+            local count=0
+            for id,rule in pairs(ns.questReputationRequirements) do
+                if rule.minimum[1]==2747 then
+                    count=count+1; quests[id]={}
+                    local prerequisite=ns.chainPrerequisiteOverrides[id]
+                    for _,other in ipairs(prerequisite or {}) do completed[other]=true end
+                    assert(not ns.test.Eligible(id,p),'Hostile interior pickup leaked: '..id)
+                    standing=rule.minimum[2]; assert(ns.test.Eligible(id,p)==not ns.pickupPolicy.offerOnly[id]); standing=-3001
+                    for _,other in ipairs(prerequisite or {}) do completed[other]=nil end
+                end
+            end
+            assert(count==15)
+            for _,id in ipairs({93952,93925}) do
+                quests[id]={}; assert(ns.test.Eligible(id,p),'Outside reputation-building quest hidden')
+            end
+            npcs[256626]={name='Fennar Mossmane',spawns={[12]={{22,30}}}}
+            local ids={93828,93830,95273}
+            for _,id in ipairs(ids) do quests[id]={name='Fennar quest',startedBy={{256626}},finishedBy={{256626}}} end
+            EnableMinimapMock(); ns.InitMinimap()
+            local function Check(wanted,keepOffer)
+                ns.RequestMap(nil,keepOffer and 'MAP_OPEN' or 'UPDATE_FACTION'); Tick(140)
+                for _,id in ipairs(ids) do
+                    local world,mini=false,false
+                    for _,pin in ipairs(WorldMapFrame.pins) do if pin.quests[id] then world=true end end
+                    for _,pin in pairs(ns.testMinimapActive) do if pin.data.quests[id] then mini=true end end
+                    assert(world==wanted and mini==wanted,'Fennar reputation filter differs between maps')
+                end
+            end
+            Check(false)
+            -- Neither the interaction floor nor guessed later ranks prove availability.
+            for _,rank in ipairs({-3000,-735,0,3000,42000}) do standing=rank; Check(false) end
+            standing=-735
+            for _,id in ipairs(ids) do
+                assert(ns.GetQuestSummary(id).availabilityNote:find('current NPC offer',1,true))
+            end
+            UnitGUID=function() return 'Creature-0-1-0-0-256626-000001' end
+            C_GossipInfo={GetAvailableQuests=function() return {{questID=93828},{questID=93830},{questID=95273}} end}
+            Fire('GOSSIP_SHOW'); Tick(140); Check(true,true)
+            C_GossipInfo.GetAvailableQuests=function() return {} end
+            Fire('GOSSIP_SHOW'); Tick(140); Check(false,true)
+            standing=-3001; Check(false)
+            ns.db.filterAvailable=false; ns.RequestMap(nil,'FORCE_REFRESH'); Tick(140)
+            local found=false
+            for _,pin in ipairs(WorldMapFrame.pins) do if pin.quests[93828] then found=true end end
+            assert(found,'Broad browsing lost cave quest')
+            ns.db.filterAvailable=true; active={93828}; done[93828]=true
+            ns.RequestMap(nil,'FORCE_REFRESH'); Tick(140)
+            found=false
+            for _,pin in ipairs(WorldMapFrame.pins) do if pin.quests[93828] then found=pin.quests[93828].kind=='turnin' end end
+            assert(found,'Ready Fennar turn-in suppressed')
+        """)
+
+    def test_threading_solution_waits_for_both_horde_zetgan_turnins(self):
+        self.check("""
+            UnitLevel=function() return 60 end
+            npcs[265788]={name="Kal'tinzan",spawns={[12]={{22,30}}}}
+            npcs[244511]={name="Zet'gan",spawns={[12]={{30,40}}}}
+            quests[95769]={name='Threading a Solution',startedBy={{265788}},finishedBy={{265788}}}
+            quests[95026]={name='Blight No More',startedBy={{244511}},finishedBy={{244511}}}
+            quests[92592]={name='Final Death',startedBy={{244511}},finishedBy={{244511}}}
+            EnableMinimapMock(); ns.InitMinimap()
+            local function Check(wanted,keepOffer)
+                ns.RequestMap(nil,keepOffer and 'MAP_OPEN' or 'FORCE_REFRESH'); Tick(140)
+                local world,mini=false,false
+                for _,pin in ipairs(WorldMapFrame.pins) do if pin.quests[95769] then world=true end end
+                for _,pin in pairs(ns.testMinimapActive) do if pin.data.quests[95769] then mini=true end end
+                assert(world==wanted and mini==wanted,'Threading prerequisite mismatch between maps')
+            end
+            Check(false)
+            completed[95026]=true; Check(false)
+            active={92592}; done[92592]=true; Check(false)
+            active={}; done={}; completed[92592]=true; Check(false)
+            C_SkillInfo={GetNumSkillLines=function() return 1 end,GetSkillLineInfo=function() return {skillID=197,rank=250} end}
+            UnitGUID=function() return 'Creature-0-1-0-0-265788-000001' end
+            C_GossipInfo={GetAvailableQuests=function() return {{questID=95769}} end}
+            Fire('GOSSIP_SHOW'); Tick(140); Check(true,true)
+            completed[95026]=nil; Check(false)
+            ns.OpenQuestGuide(95769,'prereqs')
+            assert(QuestLiteOptions.rows[1].button:IsShown())
+            assert(QuestLiteOptions.guideInfo.text:find('Zet',1,true))
+            local p={level=60,race=1,class=1,active={},skills={},skillsKnown=true,confirmed={[95769]=true}}
+            quests[95769].preQuestSingle={999}; completed[999]=true
+            assert(ns.test.Eligible(95769,p),'New native prerequisite did not supersede fallback')
+            assert(not quests[95769].requiredSkill,'Unverified Tailoring rank invented')
+        """)
+
+    def test_verified_cave_hints_and_conditional_veteran_spawn_are_not_confused(self):
+        self.check("""
+            npcs[256627]={name='Elder Mistpaw',spawns={[12]={{22,30}}}}
+            npcs[255009]={name='Veteran of the Third War',spawns={[12]={{40,30}}}}
+            quests[94504]={name='Barkskin Beginnings',startedBy={{256627}},finishedBy={{256627}}}
+            quests[92100]={name='Anywhere But Here',startedBy={{255009}},finishedBy={{255009}}}
+            C_Reputation={GetFactionDataByID=function() return {currentStanding=0} end}
+            assert(ns.GetQuestLocationHint(94504,'pickup')=='Inside cave: Barkskin Burrow')
+            assert(ns.GetQuestLocation(94504):find('Inside cave: Barkskin Burrow',1,true))
+            assert(ns.GetQuestLocationHint(92100,'pickup'):find('Forgotten Soldier',1,true))
+            assert(ns.GetQuestLocationHint(92100,'turnin')==nil,'Spawn hint leaked to destination')
+            EnableMinimapMock(); ns.InitMinimap(); ns.RequestMap(nil,'FORCE_REFRESH'); Tick(140)
+            for _,pin in ipairs(WorldMapFrame.pins) do
+                if pin.quests[94504] then
+                    pin:OnMouseEnter()
+                    assert(table.concat(QuestLiteTooltip.lines,' '):find('Inside cave: Barkskin Burrow',1,true))
+                end
+                if pin.quests[92100] then
+                    IsShiftKeyDown=function() return true end
+                    pin:OnMouseEnter()
+                    local text=table.concat(QuestLiteTooltip.lines,' ')
+                    local _,count=text:gsub('Conditional spawn:','')
+                    assert(count==1 and text:find('Forgotten Soldier',1,true),'Spawn hint duplicated or missing')
+                end
+            end
+            for _,pin in pairs(ns.testMinimapActive) do
+                if pin.data.quests[94504] then
+                    pin:GetScript('OnEnter')(pin)
+                    assert(table.concat(QuestLiteTooltip.lines,' '):find('Inside cave: Barkskin Burrow',1,true))
+                end
+            end
+        """)
+
+    def test_barkskin_beetles_deeproar_and_stonewatchers_need_matching_offers(self):
+        self.check("""
+            UnitLevel=function() return 60 end
+            local standing=-735
+            C_Reputation={GetFactionDataByID=function() return {name='Barkskin Burrow',currentStanding=standing} end}
+            npcs[256629]={name='Dala Fairmaw',spawns={[12]={{22,30}}}}
+            npcs[256627]={name='Elder Mistpaw',spawns={[12]={{22,30}}}}
+            local ids={93834,95107,93832}
+            for i,id in ipairs(ids) do
+                local npc=i==1 and 256629 or 256627
+                quests[id]={name='Barkskin quest',startedBy={{npc}},finishedBy={{npc}}}
+            end
+            EnableMinimapMock(); ns.InitMinimap()
+            local function Check(wanted,keepOffer,ready)
+                ns.RequestMap(nil,keepOffer and 'MAP_OPEN' or 'UPDATE_FACTION'); Tick(140)
+                for _,id in ipairs(ids) do
+                    local world,mini=false,false
+                    for _,pin in ipairs(WorldMapFrame.pins) do
+                        if pin.quests[id] then world=true; assert(pin.quests[id].kind==(ready and 'turnin' or 'pickup')) end
+                    end
+                    for _,pin in pairs(ns.testMinimapActive) do
+                        if pin.data.quests[id] then mini=true end
+                    end
+                    assert(world==not not wanted[id] and mini==not not wanted[id],'Barkskin false pickup: '..id)
+                end
+            end
+            for _,rank in ipairs({-3001,-3000,-735,0,3000,42000}) do standing=rank; Check({}) end
+            standing=-735
+            local giver=256629
+            local offered={{questID=93834}}
+            UnitGUID=function() return 'Creature-0-1-0-0-'..giver..'-000001' end
+            C_GossipInfo={GetAvailableQuests=function() return offered end}
+            Fire('GOSSIP_SHOW'); Tick(140); Check({[93834]=true},true)
+            offered={}; Fire('GOSSIP_SHOW'); Tick(140); Check({},true)
+            giver=256627; offered={{questID=95107}}
+            Fire('GOSSIP_SHOW'); Tick(140); Check({[95107]=true},true)
+            offered={{questID=93832}}
+            Fire('GOSSIP_SHOW'); Tick(140); Check({[93832]=true},true)
+            offered={}; Fire('GOSSIP_SHOW'); Tick(140); Check({},true)
+            for _,id in ipairs(ids) do
+                assert(ns.GetQuestSummary(id).availabilityNote:find('current NPC offer',1,true))
+                assert(quests[id].requiredMinRep==nil and quests[id].preQuestSingle==nil,'Provider data mutated')
+            end
+            ns.db.filterAvailable=false; Check({[93834]=true,[95107]=true,[93832]=true})
+            ns.db.filterAvailable=true; active=ids
+            for _,id in ipairs(ids) do done[id]=true end
+            standing=-6000; Check({[93834]=true,[95107]=true,[93832]=true},false,true)
+        """)
+
+    def test_barkskin_cave_pickups_hidden_while_hostile_but_intro_remains(self):
+        self.check("""
+            UnitLevel=function() return 60 end
+            local ids={93832,93833,93834,94504,95107,95108,96666}
+            npcs[10]={name='Cave elder',spawns={[12]={{22,30}}}}
+            for _,id in ipairs(ids) do quests[id]={name='Cave quest',startedBy={{10}},finishedBy={{10}}} end
+            quests[93952]={name='Balance Through Strength',startedBy={{10}},finishedBy={{10}}}
+            local standing=-3001
+            C_Reputation={GetFactionDataByID=function(id) assert(id==2747); return {name='Barkskin Burrow',currentStanding=standing} end}
+            local p={level=60,race=1,class=1,active={[93952]=true},skills={},skillsKnown=true}
+            for _,id in ipairs(ids) do assert(not ns.test.Eligible(id,p)) end
+            p.active={}; assert(ns.test.Eligible(93952,p),'Rep-building introduction hidden')
+            EnableMinimapMock(); ns.InitMinimap()
+            local function Check(wanted)
+                local world,mini=false,false
+                for _,pin in ipairs(WorldMapFrame.pins) do if pin.quests[94504] then world=true end end
+                for _,pin in pairs(ns.testMinimapActive) do if pin.data.quests[94504] then mini=true end end
+                assert(world==wanted and mini==wanted,'Barkskin boundary differs between maps')
+            end
+            active={93952}; Fire('UPDATE_FACTION'); Tick(140); Check(false)
+            standing=-3000; Fire('UPDATE_FACTION'); Tick(140); Check(true)
+            assert(ns.GetQuestDetailsText(94504):find('Unfriendly',1,true))
+            quests[94504].requiredMinRep={2747,3000}
+            assert(not ns.test.Eligible(94504,p),'Stronger native rep requirement lost')
+            standing=3000; assert(ns.test.Eligible(94504,p))
+            standing=-5000; active={94504}; done[94504]=true
+            Fire('QUEST_LOG_UPDATE'); Tick(140); Check(true)
+            assert(not quests[93834].requiredMinRep,'Provider row mutated')
+        """)
+
+    def test_didier_caravan_writ_requires_offer_and_preserves_repeatable_turnin(self):
+        self.check("""
+            UnitLevel=function() return 60 end
+            npcs[16226]={name='Guard Didier',spawns={[12]={{22,30}}}}
+            npcs[16212]={name='Dispatch Commander Metz',spawns={[12]={{22,30}}}}
+            quests[9165]={name='Writ of Safe Passage',questLevel=60,requiredLevel=55,specialFlags=1,
+                sourceItemId=22593,startedBy={{16226}},finishedBy={{16212}}}
+            EnableMinimapMock(); ns.InitMinimap()
+            local function Check(wanted,ready)
+                local world,mini=false,false
+                for _,pin in ipairs(WorldMapFrame.pins) do
+                    local row=pin.quests[9165]
+                    if row then world=true; assert(row.kind==(ready and 'turnin' or 'pickup')) end
+                end
+                for _,pin in pairs(ns.testMinimapActive) do if pin.data.quests[9165] then mini=true end end
+                assert(world==wanted and mini==wanted,'Didier caravan pickup differs between maps')
+            end
+            ns.RequestMap(nil,'FORCE_REFRESH'); Tick(140); Check(false)
+            ns.OpenQuestGuide(9165)
+            assert(QuestLiteOptions.guideInfo.text:find('Caravan-related quest',1,true))
+            UnitGUID=function() return 'Creature-0-1-0-0-16226-000001' end
+            C_GossipInfo={GetAvailableQuests=function() return {{questID=9165}} end}
+            Fire('GOSSIP_SHOW'); Tick(140); Check(true)
+            C_GossipInfo.GetAvailableQuests=function() return {} end
+            Fire('GOSSIP_SHOW'); Tick(140); Check(false)
+            ns.db.filterAvailable=false; ns.RequestMap(nil,'FORCE_REFRESH'); Tick(140); Check(true)
+            ns.db.filterAvailable=true; active={9165}; done[9165]=true
+            Fire('QUEST_LOG_UPDATE'); Tick(140); Check(true,true)
+            assert(quests[9165].sourceItemId==22593 and not quests[9165].preQuestSingle)
+        """)
+
+    def test_shift_hover_keeps_readable_objective_when_client_returns_bare_counter(self):
+        self.check("""
+            quests[100]={name='Zaeldarr the Outcast',questLevel=55,requiredLevel=50,
+                objectivesText={"Bring Zaeldarr's Head to Caretaker Alen."}}
+            local rows={{text='0/1'}}
+            C_QuestLog.GetQuestObjectives=function() return rows end
+            local tip=CreateFrame('GameTooltip'); tip:SetOwner(UIParent,'ANCHOR_NONE')
+            ns.ShowQuestDetails(tip,100,true)
+            local text=table.concat(tip.lines,' ')
+            assert(text:find("Bring Zaeldarr's Head to Caretaker Alen.",1,true))
+            for _,line in ipairs(tip.lines) do assert(line~='0/1','Unlabelled client counter shown') end
+            rows={{text="Bring Zaeldarr's Head to Caretaker Alen."},{text="0/1 Zaeldarr's Head"}}
+            tip.lines={}; ns.ShowQuestDetails(tip,100,true)
+            text=table.concat(tip.lines,' ')
+            local _,count=text:gsub("Bring Zaeldarr's Head to Caretaker Alen%.",'')
+            assert(count==1 and text:find("0/1 Zaeldarr's Head",1,true))
+            rows={{text='0 / 1'},{text='   '},{text='1/1',finished=true}}
+            tip.lines={}; ns.ShowQuestDetails(tip,100,true)
+            assert(tip.lines[1]=="Bring Zaeldarr's Head to Caretaker Alen.")
+        """)
+
+    def test_quest_details_view_native_link_and_live_text_without_changing_log(self):
+        self.check("""
+            npcs[10]={name='Start giver',spawns={[12]={{22,30}}}}
+            npcs[11]={name='Return giver',spawns={[12]={{40,50}}}}
+            quests[100]={name='Example quest',questLevel=24,requiredLevel=19,
+                objectivesText={'Collect the widget.'},requiredSkill={356,1},requiredSourceItems={500},
+                startedBy={{10}},finishedBy={{11}}}
+            items[500]={name='Widget key'}
+            SelectQuestLogEntry=function() error('Changed selected quest') end
+            ns.OpenQuestGuide(100,'details')
+            local panel=QuestLiteOptions
+            assert(panel.detailsScroll:IsShown() and not panel.rows[1].button:IsShown())
+            assert(not panel.pageText:IsShown() and panel.questLink:IsShown())
+            local text=panel.detailsText:GetText()
+            assert(text:find('Collect the widget.',1,true) and text:find('Full quest text is not available',1,true))
+            assert(text:find('Start giver',1,true) and text:find('Return giver',1,true))
+            assert(text:find('Fishing, rank 1',1,true) and text:find('Widget key',1,true))
+            local link=ns.GetQuestLink(100)
+            assert(link:find('|Hquest:100:24|h[Example quest]|h',1,true))
+            local before=#messages
+            panel.questLink.scripts.OnClick(); assert(messages[#messages]:find('|Hquest:100:',1,true))
+            local draft
+            IsShiftKeyDown=function() return true end
+            ChatEdit_InsertLink=function(value) draft=value; return true end
+            panel.questLink.scripts.OnClick(); assert(draft==link and #messages==before+1)
+            SendChatMessage=function() error('Sent chat without player action') end
+            active={100}
+            GetQuestLogQuestText=function(index) assert(index==1); return 'Full live story text.','Talk to the keeper.' end
+            Fire('QUEST_LOG_UPDATE')
+            text=panel.detailsText:GetText()
+            assert(text:find('Full live story text.',1,true) and text:find('Talk to the keeper.',1,true))
+            panel.guideModes.next.scripts.OnClick()
+            assert(not panel.detailsScroll:IsShown() and panel.pageText:IsShown())
+            ns.OpenOptions('filters'); assert(not panel.pages.guide:IsShown())
+        """)
+
+    def test_native_quest_link_prefers_client_and_details_handles_missing_text(self):
+        self.check("""
+            quests[100]={name='A quest',questLevel=10,objectivesText={'Known objective'}}
+            local native='|cffffff00|Hquest:100:10:0|h[A quest]|h|r'
+            GetQuestLink=function(id) return native end
+            assert(ns.GetQuestLink(100)==native)
+            GetQuestLink=function() return '|Hquest:999:10|h[Wrong quest]|h' end
+            assert(ns.GetQuestLink(100):find('|Hquest:100:10',1,true))
+            assert(ns.GetQuestLink(0/0)==nil)
+            active={100}; GetQuestLogQuestText=function() error('Unavailable text') end
+            assert(ns.GetQuestDetailsText(100):find('Known objective',1,true))
+            ns.OpenQuestGuide(100,'details')
+            ns.OpenQuestGuide(101,'details')
+            assert(QuestLiteOptions.detailsScroll.scroll==0)
+        """)
+
+    def test_nami_ignores_hyjal_spawn_but_preserves_everlook_and_other_npcs(self):
+        self.check("""
+            UnitLevel=function() return 60 end
+            local original=LibQuestieDB.Support.Get
+            LibQuestieDB.Support.Get=function(name)
+                if name=='ZoneDB' then return {private={areaIdToUiMapId={[616]=198,[618]=1452}}} end
+                return original(name)
+            end
+            ns.InitDatabase()
+            npcs[228216]={name='Nami',spawns={[616]={{60.1,61.18}},[618]={{61.33,36.92}}}}
+            npcs[249235]={name='Kaylaena',spawns={[616]={{60.1,61.18}}}}
+            quests[92008]={name='Premiere Parts',startedBy={{249235}},finishedBy={{228216}}}
+            quests[84146]={name='Red Bag Blues',startedBy={{228216}}}
+            quests[999]={name='Other Hyjal quest',startedBy={{249235}}}
+            active={92008}; done[92008]=true
+            EnableMinimapMock(); ns.InitMinimap()
+            local function Check(mapID,x,y,wanted)
+                WorldMapFrame.mapID=mapID; miniMapID=mapID; miniPX,miniPY=x,y
+                ns.RequestMap(nil,'FORCE_REFRESH'); Tick(160)
+                local world,mini=false,false
+                for _,pin in ipairs(WorldMapFrame.pins) do
+                    if pin.quests[92008] then
+                        world=true; assert(pin.quests[92008].kind=='turnin')
+                        assert(math.abs(pin.quests[92008].x-.6133)<.000001 and math.abs(pin.quests[92008].y-.3692)<.000001)
+                    end
+                    if not wanted then assert(not pin.quests[84146],'Red Bag pickup leaked into Hyjal') end
+                end
+                for _,pin in pairs(ns.testMinimapActive) do if pin.data.quests[92008] then mini=true end end
+                assert(world==wanted and mini==wanted,'Nami location differs between maps')
+            end
+            Check(198,.601,.6118,false)
+            local other=false
+            for _,pin in ipairs(WorldMapFrame.pins) do if pin.quests[999] then other=true end end
+            assert(other,'Another NPC in Hyjal was removed')
+            Check(1452,.6133,.3692,true)
+            local location=ns.GetQuestLocation(92008)
+            assert(location:find('61.3, 36.9',1,true),'Guide uses false Hyjal turn-in')
+            assert(ns.GetQuestLocation(84146):find('61.3, 36.9',1,true),'Pickup guide uses false Hyjal spawn')
+            active={}; done={}; completed[92008]=true
+            Check(198,.601,.6118,false)
+            assert(npcs[228216].spawns[616][1][1]==60.1 and npcs[228216].spawns[618][1][1]==61.33)
         """)
 
     def test_all_remote_contact_givers_require_their_own_offer_on_both_maps(self):

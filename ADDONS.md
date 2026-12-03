@@ -5,6 +5,7 @@ Run development and release commands from the add-on's own checkout. The table p
 | Add-on | Checkout | Baseline checks | Upstream |
 | --- | --- | --- | --- |
 | QuestLite | `.` | `python tests/test_addon.py` and `python tests/test_package.py` | [QuestLite](https://github.com/git-adin/QuestLite) |
+| LevelingGuide | `checkouts/LevelingGuide/` | `python tests/test_addon.py` and `python tests/test_package.py` | [LevelingGuide](https://github.com/git-adin/LevelingGuide) |
 | HunterLens | `HunterLens/` | `python tests/test_addon.py` and `python tests/test_package.py` | [HunterLens](https://github.com/git-adin/HunterLens) |
 | ItemFarmingTool | `ItemFarmingTool/` | `python tests/test_addon.py` and `python tests/test_package.py` | [ItemFarmingTool](https://github.com/git-adin/ItemFarmingTool) |
 | ProfessionGuide | `ProfessionGuide/` | `python tests/test_addon.py` and `python tests/test_package.py` | [ProfessionGuide](https://github.com/git-adin/ProfessionGuide) |
@@ -19,6 +20,7 @@ The loose `AuctionPriceLite/` and `WritCrateLite/` folders at the workspace root
 | Add-on | Data source |
 | --- | --- |
 | QuestLite | Installed QuestieDB at runtime, with local corrections reviewed against Questie and ForeverDB. See the [compatibility audit](QuestLite/CompatibilityAudit.md). |
+| LevelingGuide | Bundled quest actions, outdoor quest index and taxi measurements from ForeverDB, with curated leveling routes and client quest evidence. See [route and quest sources](checkouts/LevelingGuide/LevelingGuide/README.md#route-and-quest-sources). |
 | HunterLens | Bundled TrueshotLodge and Forever Hunter Pets data, with selected Petopia and Wowhead checks. See [data provenance](HunterLens/HunterLens/SOURCES.md). |
 | ItemFarmingTool | Item and inventory data from the Forever client. See [client compatibility](ItemFarmingTool/README.md#compatibility-and-validation). |
 | ProfessionGuide | WoW-Professions Forever routes and trainer references. See [source provenance](ProfessionGuide/SOURCES.md). |

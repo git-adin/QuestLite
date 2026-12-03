@@ -1001,33 +1001,51 @@ lua.execute(b'''
         owned=0
         assert(not guide.test.Eligible(id,player),'State Secrets without Document Box: '..id)
         owned=1
+        local native = q.Get(id,'preQuestSingle') or {}
+        local hadChain = completed[96337]
+        if native[1] == 96337 then
+            completed[96337]=nil
+            assert(not guide.test.Eligible(id,player),'Native State Secrets prerequisite ignored: '..id)
+            completed[96337]=true
+        end
         assert(guide.test.Eligible(id,player),'Tradeable Document Box delivery hidden: '..id)
         owned=nil
         assert(not guide.test.Eligible(id,player),'Unknown bag count allowed State Secrets')
         assert(guide.GetQuestSummary(id).availabilityNote:find('Document Box',1,true))
         CheckNativeRequirements(id)
-        completed[id]=was
+        completed[id],completed[96337]=was,hadChain
     end
     C_Item=oldItems
 ''')
-print('State Secrets integration: all three native variants require a bag Document Box; buying one works without rescue-chain completion, provider data preserved.')
+print('State Secrets integration: all three variants require a bag Document Box and honor the native prerequisite when present.')
 lua.execute(b'''
     local oldRep=C_Reputation
     local standing=-1
     C_Reputation={GetFactionDataByID=function(id) assert(id==576); return {currentStanding=standing} end}
     local p={level=60,race=96,class=3,active={},skills={},skillsKnown=true}
     local count=0
-    for id in pairs(guide.questReputationRequirements) do
+    for id,rule in pairs(guide.questReputationRequirements) do
+        if rule.minimum[1]==576 then
         count=count+1
         assert(LibQuestieDB.Quest.name(id),'Unknown Timbermaw correction ID')
         CheckNativeRequirements(id)
+    end
     end
     assert(count==18 and not guide.questReputationRequirements[86746]
         and not guide.questReputationRequirements[86747])
     for _,id in ipairs({86813,86812,86791,92065,92066}) do
         local was=completed[id]; completed[id]=nil
         standing=-1; assert(not guide.test.Eligible(id,p),'Hostile Timbermaw pickup leaked: '..id)
-        standing=0; assert(guide.test.Eligible(id,p),'Neutral Timbermaw quest hidden: '..id)
+        standing=0
+        local hadIntro=completed[86814]
+        local native=LibQuestieDB.Quest.Get(id,'preQuestSingle') or {}
+        if id==92065 and native[1]==86814 then
+            completed[86814]=nil
+            assert(not guide.test.Eligible(id,p),'Native Timbermaw prerequisite ignored')
+            completed[86814]=true
+        end
+        assert(guide.test.Eligible(id,p),'Neutral Timbermaw quest hidden: '..id)
+        completed[86814]=hadIntro
         assert(guide.GetQuestSummary(id).availabilityNote:find('Neutral reputation',1,true))
         completed[id]=was
     end
@@ -1123,6 +1141,35 @@ lua.execute(b'''
     guide.db.breadcrumbWarnings=old
 ''')
 print('Breadcrumb warning integration: actual applicable native breadcrumb warns on QUEST_ACCEPTED with name and pickup location; provider data unchanged.')
+lua.execute(b'''
+    local oldActive,oldDone=active,done
+    local oldLevel=UnitLevel
+    UnitLevel=function() return 60 end
+    active={92008}; done={[92008]=true}
+    local q,n=LibQuestieDB.Quest,LibQuestieDB.Npc
+    assert(q.name(92008)=='Premiere Parts' and q.finishedBy(92008)[1][1]==228216)
+    local maps={}
+    guide.test.MergeMap(maps,LibQuestieDB.Support.Get('ZoneDB').private.areaIdToUiMapId)
+    guide.test.MergeMap(maps,LibQuestieDB.Support.Get('ZoneDB').private.areaIdToUiMapIdOverride)
+    local function Check(mapID,wanted)
+        local found=false
+        guide.BuildMap(mapID,function(id,kind,label,x,y)
+            if id==92008 then
+                found=true
+                assert(kind=='turnin' and label=='Nami')
+                assert(math.abs(x-.6133)<.000001 and math.abs(y-.3692)<.000001)
+            end
+            if mapID==maps[616] then assert(id~=84146,'Nami Red Bag pickup leaked into Hyjal') end
+        end,Checkpoint)
+        assert(found==wanted,'Premiere Parts wrong turn-in map')
+    end
+    Check(maps[616],false); Check(maps[618],true)
+    assert(guide.GetQuestLocation(92008):find('61.3, 36.9',1,true))
+    assert(n.spawns(228216)[616] and n.spawns(228216)[618],'Provider spawns mutated')
+    CheckNativeRequirements(92008); CheckNativeRequirements(84146)
+    active,done,UnitLevel=oldActive,oldDone,oldLevel
+''')
+print('Nami integration: Premiere Parts returns only to native Everlook coordinates; Hyjal duplicate and Red Bag pickup removed, provider spawns preserved.')
 if sample_horde:
     lua.execute(b'''
         observed={}; function Collect(id,kind,label,x,y,confirmed)

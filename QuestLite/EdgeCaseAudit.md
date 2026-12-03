@@ -557,3 +557,368 @@ remains, broad browsing shows all. Real-provider scan asserts all quests
 named Remote Contact are covered (three currently), plus actual offers and
 unchanged native data. Forever smoke: Andron screenshot is baseline; reload
 and check Undercity/Orgrimmar/Thunder Bluff pickups and guide notes pending.
+
+
+## Nami duplicate location (0.4.38)
+
+User screenshot shows Premiere Parts 92008 ready at Nami in Hyjal as well
+as correct Everlook destination. Native finishedBy is correctly NPC 228216,
+but Nami spawns contain area 616 at 60.1,61.18 and area 618 at 61.33,36.92.
+Quest text explicitly returns to Nami in Everlook. Red Bag Blues also starts
+there (confirmed by firsthand guide). Ignore area 616 only for NPC 228216
+through a filtered copy shared by map projection and quest guide locations.
+Retain all other native spawn areas, other Hyjal NPCs and actual quest state.
+No provider-owned table or completion flags are changed.
+
+Sources: https://www.wowhead.com/forever/quest=92008/premiere-parts ;
+https://www.wowhead.com/forever/news/earn-a-free-16-slot-bag-from-a-former-sod-questline-in-wow-forever-383896 .
+
+Offline checks cover world/minimap Hyjal absence and Everlook ready turn-in,
+Red Bag pickup absence in Hyjal, both guide locations, other Hyjal NPCs and
+provider immutability. Real installed provider checked for 92008/84146.
+Forever smoke baseline: user confirms Winterspring correct, Hyjal duplicate;
+post-fix reload on Hyjal/Winterspring and guide check pending.
+
+Validation result: 143 addon tests and 2 package tests pass. Targeted installed
+QuestieDB 1.1.7 Nami checks pass for Alliance and Horde using native area/map
+mappings. Both full provider profiles stop earlier on the existing Hamur
+introduction expectation; the same failure is reproduced with HEAD Database.lua
+(before this fix). Full database suite is not reported as passing.
+
+
+## Quest Details and native links (0.4.39)
+
+Added third guide mode Details with scroll frame reusing the selected quest,
+plus Quest link button. Native client quest link preferred when it matches
+selected ID; otherwise generate standard quest:id:level hyperlink with escaped
+name. Local chat print on click; Shift-click inserts into an open chat draft
+through ChatEdit_InsertLink. Never calls SendChatMessage or changes quest log
+selection. No global hyperlink handlers or protected UI hooks are replaced.
+
+Details are on demand, not saved. Include objective summary/live progress,
+known level/skill/reputation/item/race-class requirements and prerequisite
+hints, conditional availability notes, pickup and return location. For an
+active quest GetQuestLogQuestText(index) reads description/objective without
+SelectQuestLogEntry. Unaccepted quests lacking full text get an explicit
+unavailable notice. No web scraping or fabricated quest descriptions. Text
+is capped at 12000 characters; one reusable scroll frame resets on quest
+change, leaving existing prerequisite and next-chain rows unchanged.
+
+145 offline addon regressions pass, including details state, native/fallback
+links, text API unavailable, no quest selection mutation, local print/chat
+draft, navigation and requirements. Actual QuestieDB 1.1.7 Orokai 96209
+objective, giver, native-link output and data immutability pass. The full
+provider suite retains the pre-existing Hamur failure recorded for 0.4.38.
+Forever client smoke pending: reload, open Orokai Details, check scrolling,
+link click behavior for accepted/unaccepted quests, live log text and draft
+insertion. Native links outside the log depend on client quest data.
+
+
+## Details screenshot cleanup (0.4.40)
+
+User screenshot confirms native link window and full log text work, but shows
+duplicate objective lines, game text behind the window and an active quest
+reported as wrong race/class. Deduplicate objective summary/progress lines
+after whitespace normalization, retaining distinct count-bearing progress.
+An active or completed quest reports its actual character state instead of
+a conflicting database eligibility warning; unaccepted restrictions remain.
+Use WHITE8X8 solid dark backdrop at .97 alpha rather than the translucent
+dialog texture. Chain rows/details remain hidden in Details mode.
+
+146 addon tests and package tests pass. Targeted QuestieDB 1.1.7 Aid from
+Moonglade check passes for objective deduplication and active status. Full
+provider suite has the previously recorded unrelated baseline Hamur failure.
+Forever smoke baseline is supplied screenshot; post-fix window contrast and
+active quest details visual check pending.
+
+
+## Shift-hover incomplete objective rows (0.4.41)
+
+User screenshots show Zaeldarr objective replaced by bare 0/1 when hovering
+with Shift. ShowQuestDetails previously preferred any nonempty client objective
+list over DB objectivesText. Preserve readable DB objective first and append
+meaningfully labeled progress rows; suppress empty/numeric-punctuation-only
+rows and exact duplicates after whitespace normalization. Do not suppress
+non-Latin objective labels. Shared tooltip renderer covers world/minimap.
+
+147 offline regressions and package checks cover bare 0/1, spaced counters,
+whitespace, completed bare counters, meaningful item progress and duplicate
+summary text. Targeted real-provider Zaeldarr objective retention checked.
+Full provider suite retains the documented baseline Hamur failure. Client
+smoke baseline is supplied Shift-hover screenshots; post-fix modifier change
+on both map surfaces remains pending.
+
+
+## Guard Didier conditional caravan pickup (0.4.42)
+
+User reports 9165 Writ of Safe Passage not present at mapped Guard Didier.
+Native 16226 spawn is EPL 70.6,48.27, with no prerequisite/rep/source-item
+requirement. Quest text describes surviving caravan and waiting for Chambers
+to sign the provided writ 22593 before return to Metz 16212. Legacy player
+reports describe a moving, conditional caravan. Treat 9165 as offer-only in
+strict mode, with guide note explaining event/signature/return. Do not infer
+a fixed schedule, fabricate required reputation or treat the provided item
+as a pre-pickup inventory gate. Do not mark it obsolete on Forever based on
+retail; a genuine offer restores it, even for repeatable use. No NPC spawn
+data mutated or live position invented.
+
+Sources: https://www.wowhead.com/forever/quest=9165/writ-of-safe-passage ;
+https://www.wowhead.com/forever/npc=16226/guard-didier .
+
+148 addon tests plus package tests and targeted native-provider check cover
+initially hidden world/minimap pickup, actual offer restore, negative offer,
+broad browsing, ready Metz turn-in and no fabricated fields. Full provider
+suite retains documented baseline Hamur failure. Forever smoke baseline is
+supplied screenshot; reload and post-event offer/ready turn-in check pending.
+
+
+## Barkskin cave interaction floor (0.4.43)
+
+User confirms Balance Through Strength active but all cave NPCs still hostile.
+Native all seven screenshot quests have no min-reputation field. Firsthand
+Burrow Beetles report confirms Unfriendly unlocks intro and more cave quests.
+Apply minimum 2747/-3000 (Unfriendly) fallback for 93832/93833/93834/94504/
+95107/95108/96666, not a claim all seven become available together. Stronger
+native requirements supersede fallback, and actual offers remain supported.
+Do not invent exact later thresholds or chain prerequisites. In particular,
+Neutral/Friendly objectives of 94504/96666 are not pickup requirements.
+
+93952 Balance Through Strength stays ungated; native reward 400 for faction
+2747 confirmed. Guide note instructs turning in to Brerufa, killing Deadwood
+enemies rather than Barkskin guards. Other reputation-building quests remain
+unchanged. Existing UPDATE_FACTION refreshes both maps; ready turn-ins remain.
+
+Sources: https://www.wowhead.com/forever/quest=93834/burrow-beetles#comments ;
+https://www.wowhead.com/forever/quest=93952/balance-through-strength ;
+https://www.wowhead.com/forever/quest=91698/barkskin-breakout#comments .
+
+149 addon tests, package tests and targeted provider checks pass for hostile
+vs Unfriendly boundary, map refresh, introductory quest preservation, native
+precedence and no provider mutation. Full provider suite retains baseline
+Hamur failure. Client smoke baseline is user screenshots; after reload, verify
+cave markers hidden at Hostile, reputation-gain refresh and actual offers
+when unlocked. Exact later server requirements remain incompletely recorded.
+
+
+## Threading and cave/conditional location hints (0.4.44)
+
+Threading a Solution 95769 lacks native prerequisites. Multiple firsthand
+comments require Horde Blight No More 95026 and Final Death 92592 from
+Zetgan 244511. Add fallback ALL prerequisite list; Alliance 92449/92591 from
+Sefira 244517 are not required. New native prerequisite expressions override
+the fallback. Do not require the six objective bolts before acceptance.
+Tailoring is reported but rank 225/250 is speculation; guide notes uncertainty
+without enforcing an invented skill gate.
+
+User asks for cave indication while searching for Anywhere But Here 92100.
+Firsthand quest comments identify Veteran 255009 as a spirit spawning after
+Forgotten Soldier kills; no verified cave. Add conditional spawn note instead
+of labelling that location a cave or relocating it. Coordinates unchanged.
+Add verified NPC location hints for Mistpaw 256627 and Pinespeaker 256650
+(Inside cave: Barkskin Burrow) in guide location strings and both-map tooltips.
+Normal hover shows the hints, Shift retains them without duplicate summary
+notes. No altitude or cave geometry is inferred. Hints do not alter eligibility.
+
+Sources:
+https://www.wowhead.com/forever/quest=95769/threading-a-solution#comments
+https://www.wowhead.com/forever/quest=92100/anywhere-but-here#comments
+https://www.wowhead.com/forever/quest=91697/meet-the-elders .
+
+151 offline regressions and package checks pass. Targeted installed provider
+check confirms Horde prerequisite IDs, both turn-ins required, no provider
+mutation, both elder cave locations and conditional Veteran note. Full provider
+suite retains prior baseline Hamur failure. Forever client smoke pending:
+reload at Kal tinzan before/after both turn-ins, inspect normal/Shift hover
+on world/minimap for elders and Veteran, check guide cave/spawn note layout.
+
+
+## Full Barkskin interior roster (0.4.45)
+
+User confirms Fennar pickups still shown while inaccessible through hostile
+Barkskin guards. Earlier seven-quest fix was incomplete. Native giver audit
+finds 15 known pickups across Fennar 256626, Mistpaw 256627, Dala 256629,
+Pinespeaker 256650, Osi 256646, Suma 260661 and Thobon 256660. Apply the same
+minimum Unfriendly fallback to this explicit set, including 93828 Herbs of
+the Hollow, 93830/95273 Water of Hyjal, and already chain-gated interior
+quests. Native stronger requirements still win, actual offers supported.
+No claim that every quest becomes available together at Unfriendly.
+
+Brerufa 256978 is outside at 20.56,71.73; Balance Through Strength 93952 and
+Beads for Brerufa 93925 remain ungated. Matriarch escort/rescue quests and
+other outside givers are not included. Verified interior roster locations
+span 18.52-21.8,77.99-80.19. No blanket rule based on reputation rewards.
+
+152 addon tests, package tests and targeted installed-provider roster check
+cover all 15 IDs, Fennar world/minimap rep refresh, broad mode, ready turn-in,
+outside introductions and native data preservation. Full provider suite still
+has recorded baseline Hamur failure. Post-fix Forever smoke pending: reload
+while Hostile and verify Fennar pickups hidden; verify Brerufa still visible.
+
+
+## Veteran found without referral (0.4.46)
+
+User screenshot shows a friendly Veteran with dialogue only and no quest.
+Native NPC variants: 255009 at Hyjal20.36,59.32 (92100 starter), 255038 at
+Hyjal8.8,46.48 (Battle Recall finisher), 255191 at Thousand Needles31.91,24.48,
+255305 at Redridge30.46,56.98, and 265375 at Hyjal27.5,50.9 (Ends Meet).
+Screenshot alone does not identify the GUID or exact server condition.
+Do not infer that the current scene is the initial referral variant, a new
+prerequisite, class/race requirement, or evidence that the quest was removed.
+
+Add offer-only 92100: hides a permanent-looking pickup at a recorded spawn
+area, restores it for a genuine observed offer. Guide/tooltip notes explain
+that killing Forgotten Soldiers may spawn a Veteran, but not every named
+variant offers the quest. Existing complete negative gossip observations
+remain giver-specific. Broad browsing and ready scabbard turn-in preserved.
+Native source and chain data unchanged.
+
+153 addon tests, package tests and targeted installed-provider checks cover
+initial absence, dialogue-only wrong/same variant, genuine offer, withdrawal,
+broad browsing and scabbard return on world/minimap. Full provider suite
+retains baseline Hamur failure. Forever smoke baseline: user actual no-offer
+dialogue; post-fix reload and genuine referral offer check pending.
+
+
+## Veteran personal kill-trigger clarification (0.4.47)
+
+User follow-up reports the quest appears when the player gets the kill that
+spawns the Veteran, but not when approaching another spawn. Update the
+existing conditional-spawn guide/tooltip note: kill a Forgotten Soldier to
+spawn your own spirit; another player's spirit may not offer the quest.
+Do not infer a solo-only, final-blow or party-credit restriction. No combat
+tracking, persistent kill flags or new eligibility gates are added; actual
+server quest offers remain authoritative. This is a wording-only correction
+based on the user's game observation. Existing addon/package tests pass;
+post-reload note rendering remains to be checked in client.
+
+
+## Barkskin exact standing and turn-in progression (0.4.48)
+
+User at Unfriendly confirms Pinespeaker pickups unavailable. The previous
+-3000 floor was a minimum interaction threshold, insufficient for later
+unlocks. Talamah's firsthand Wicked Wisdom comment explicitly requires
+Neutral. Set missing-field fallback for 93833 to faction2747/0. Stronger
+native requirements win. Do not infer other exact thresholds from rep guides.
+
+Mystic Mix95108 and Burrow Bonding96666 pickup thresholds remain unverified.
+Require current offers, keeping their floor as a clearly labelled reference.
+Friendly is the completion objective of Burrow Bonding, not a proven pickup
+gate. Source search found no precise pickup threshold for either quest.
+
+User chat confirms Sweetpaw Jam -> Meet the Elders -> three follow-ups.
+Native93825/93826/93827 already require91697. Preserve native links and add
+identical fallbacks only for older providers missing prerequisite fields.
+Both maps refresh after actual QUEST_TURNED_IN; objective-complete is not
+a prerequisite turn-in.
+
+Live reputation text reads currentStanding on demand, with guarded legacy
+sixth-return fallback. Shows required rank (or at least for known floors),
+current rank/progress and unknown when unavailable. Never cached in summaries.
+Details refreshes on UPDATE_FACTION; tooltip notes shortened. No learned or
+invented reputation thresholds from offer observations.
+
+Sources: https://www.wowhead.com/forever/quest=93833/wicked-wisdom#comments ;
+https://www.wowhead.com/forever/quest=91697/meet-the-elders#comments ; user
+actual acceptance/turn-in screenshots. 155 addon tests, package tests and
+targeted installed QuestieDB1.1.7 checks pass. Full provider suite retains
+baseline Hamur failure. Forever smoke pending: live standing text, Neutral
+crossing, unknown-gate offers, and turn-in refresh on world/minimap.
+
+
+## Threading profession and Veteran alternatives (0.4.49)
+
+User confirms no Tailoring and Threading95769 still unavailable after known
+prereqs. Quest dialogue explicitly addresses a tailor; firsthand profession
+report gives no verified rank. Add learned Tailoring197/1 floor marked
+minimumOnly, plus offer-only95769. Do not claim rank225/250 or require objective
+bolts for pickup. Actual offers still authoritative subject to chain checks.
+
+User confirms active Lifted by Legacy92101 while Wake Memories93510 shown.
+Both native quests start from255038 after96550 with no native exclusivity.
+Primary firsthand reports confirm alternative branches. Add missing-field
+exclusiveTo fallbacks in both directions and mark direct follow-ups Alternative.
+Next-chain omits the opposite branch after an active/completed choice, but
+retains chosen history. Future nonempty native exclusivity wins. Do not infer
+race/faction masks from the reported continent theory. Keep Hyjal pickup;
+Redridge/Thousand Needles are objectives/returns, not moved pickup locations.
+Notes explain using provided Embroidered Scabbard at8.8,46.5 to summon255038
+and hearing story/turning in Battle Recall. Ready turn-ins remain native.
+
+Sources: user profession/active-branch replies;
+https://www.wowhead.com/forever/quest=95769/threading-a-solution#comments ;
+https://www.wowhead.com/forever/quest=96550/battle-recall#comments ;
+https://www.wowhead.com/forever/quest=92101/lifted-by-legacy#comments ;
+https://www.wowhead.com/forever/quest=93510/wake-memories#comments .
+
+156 addon tests, package checks and targeted real-provider checks pass for
+profession/offer behavior, branch exclusion both directions, chosen history,
+unselected alternatives, guide instructions and provider immutability. Full
+provider suite retains baseline Hamur failure. Post-fix Forever smoke pending:
+reload with Lifted by Legacy active, verify Wake pickup absent, and Threading
+hidden without Tailoring. Exact Tailoring rank remains unknown.
+
+## Fennar later unlocks (0.4.50)
+
+User screenshot confirms quest IDs 93828, 93830 and 95273 are unavailable at
+Unfriendly 2265/3000 (-735 raw standing). The existing -3000 interaction floor
+was insufficient evidence of pickup availability. Public Forever quest pages
+list objectives and provided items but do not confirm exact reputation or
+mandatory chain gates. Do not infer Neutral/Friendly or a chain from narrative.
+
+All three now require a current positive NPC offer in available-only mode;
+retain the qualified reputation floor and explicitly describe the unknown unlock.
+Regression coverage checks both maps at -3000, -735, Neutral, Friendly and Exalted,
+positive/empty NPC offer lists, broad browsing and ready turn-ins. Live smoke test
+remains pending. References:
+https://www.wowhead.com/forever/quest=93828/herbs-of-the-hollow
+https://www.wowhead.com/forever/quest=93830/water-of-hyjal
+https://www.wowhead.com/forever/quest=95273/water-of-hyjal
+
+## Return to Jereman / Power Wash premature pickups (0.4.51)
+
+User found Tiala Whitemane 40833 and Marn Euhorn 264795 without the shown quests.
+Installed QuestieDB has empty preQuestSingle/preQuestGroup for 99670 and 96301.
+Return to Jereman comments report Moonglade / Capricious Corvid progression and
+prequests leading to Ve'han's Fall, with some incomplete/conflicting reports.
+Power Wash's text describes the heart brought to Marn by Bait the Beast 93444;
+that follow-up relationship is an inference, not a verified formal pickup gate.
+
+Add notes identifying these leads, but no hard prerequisite guesses. Require a
+current giver-specific offer in available-only mode for both IDs. Preserve native
+requirements when supplied, broad browsing and active ready turn-ins. sourceItemId
+on Power Wash is a provided item, not a requiredSourceItems pickup inventory gate.
+Tests cover both maps, matching and empty offers, related quest completions still
+not proving availability, ready turn-ins and future native prerequisite priority.
+Live game verification pending.
+
+https://www.wowhead.com/forever/quest=99670/return-to-jereman#comments
+https://www.wowhead.com/forever/quest=96301/power-wash
+https://www.wowhead.com/forever/quest=93444/bait-the-beast
+
+## Dala / Mistpaw later unlocks (0.4.52)
+
+User screenshot confirms 93834 Burrow Beetles, 95107 Deeproar Down and 93832
+Shatter the Stonewatchers unavailable at Unfriendly 2265/3000 (-735 raw).
+Installed QuestieDB leaves requiredMinRep/preQuestSingle/preQuestGroup empty
+for all three. The Burrow Beetles firsthand comment reports an introduction
+quest after reaching Unfriendly, not that every cave pickup unlocks together.
+No exact higher threshold or prerequisite was established for these three.
+
+Require current matching NPC offers in available-only mode, with explicit
+unverified-unlock notes. Retain qualified minimum rep information, outside
+rep-building quests, broad browsing, and active turn-ins. Tests exercise both
+maps at Hostile/Unfriendly/Neutral/Friendly/Exalted, isolated offers from Dala
+and Mistpaw, complete empty offer lists and ready turn-ins despite Hostile rep.
+The existing interaction-floor test now uses Barkskin Beginnings, whose known
+pickup at Unfriendly must remain visible. Live smoke verification pending.
+
+https://www.wowhead.com/forever/quest=93834/burrow-beetles#comments
+https://www.wowhead.com/forever/quest=95107/deeproar-down
+https://www.wowhead.com/forever/quest=93832/shatter-the-stonewatchers
+
+## QuestieDB 1.1.10 prerequisite retest
+
+The installed provider now lists More Valuable Than Gold (96337) for all three
+State Secrets deliveries and 86814 for Timbermaw quest 92065. Offline checks
+verify that the native prerequisites still apply alongside the local inventory
+and reputation gates. The provider rows are unchanged.

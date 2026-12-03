@@ -1,10 +1,93 @@
-# QuestLite 0.4.38
+# QuestLite 0.4.52
+
+Validated against QuestieDB Forever 1.1.10. State Secrets and Timbermaw guidance preserve the installed provider’s prerequisite turn-ins alongside inventory and reputation checks.
+
+Fix premature Burrow Beetles, Deeproar Down and Shatter the Stonewatchers pickups.
+Available-only mode now requires a current offer from Dala Fairmaw or Elder
+Mistpaw for the matching quest. Unfriendly is only an interaction floor;
+no higher reputation threshold is guessed. Ready turn-ins are preserved.
+
+Fix premature Return to Jereman and Power Wash pickups: available-only mode
+requires the respective NPC's current offer. Add guidance for related quest
+lines without inventing unverified mandatory chains or inventory requirements.
+Ready turn-ins and broad quest browsing are preserved.
+
+Fennar Mossmane's Herbs of the Hollow and both Water of Hyjal quests now
+require a confirmed NPC offer in available-only mode. The Unfriendly interaction
+floor does not prove these pickups are unlocked. Exact later requirements remain
+unverified; no Neutral/Friendly gate is guessed. Ready turn-ins are preserved.
 
 The install ZIP includes the game files, player documentation, and required notices. The development audits are available in the source repository.
 
 Download **QuestLite.zip** below and extract it into your WoW Forever
 `_forever_/Interface/AddOns/` folder. The result should be
 `AddOns/QuestLite/QuestLite.toc`.
+
+Fixed in 0.4.49: Wake Memories and Lifted by Legacy are alternative branches.
+An active/completed branch hides the other pickup and its next-chain link.
+Guide notes explain using the Embroidered Scabbard after Battle Recall.
+Threading a Solution now checks learned Tailoring and requires an actual
+NPC offer while its exact profession rank remains unverified.
+
+Fixed in 0.4.48: Wicked Wisdom uses its verified Neutral pickup requirement,
+compared with live reputation. Shift-hover and Details show required standing
+and current rank/progress, refreshing on reputation changes. Mystic Mix and
+Burrow Bonding require an actual offer while their exact gates are unknown.
+Meet the Elders follow-ups require turn-in, with native-or-fallback links.
+Repeated tooltip notes are shorter.
+
+Updated in 0.4.47: Anywhere But Here's location note now explains spawning
+your own Veteran by killing a Forgotten Soldier. Another player's spirit may
+not offer the quest. The existing actual-offer availability check is retained.
+
+Fixed in 0.4.46: Anywhere But Here requires an actual quest offer before
+showing its conditional Veteran pickup. Several NPC variants share the name
+Veteran of the Third War; finding one is not proof that the quest is offered.
+Broad browsing and the scabbard ready turn-in remain supported.
+
+Fixed in 0.4.45: extended Barkskin Burrow's minimum Unfriendly interaction
+check to all 15 known interior pickups, including Fennar's Herbs of the Hollow
+and both Water of Hyjal steps. Brerufa's outside reputation-building quests,
+actual offers, native stronger requirements and ready turn-ins are preserved.
+
+New in 0.4.44: location hints distinguish verified cave quest givers from
+conditional spawns. Barkskin elders show an Inside cave note; Anywhere But
+Here explains that killing Forgotten Soldiers can reveal the Veteran.
+
+Fixed in 0.4.44: Threading a Solution requires both Horde Blight No More
+and Final Death turned in. Guide text names Zet'gan and notes the unverified
+Tailoring condition without guessing a rank. Native prerequisites win.
+
+Fixed in 0.4.43: seven Barkskin cave pickups no longer advertise availability
+while Hostile. Guide notes explain the minimum Unfriendly interaction floor
+and reputation-building route. Balance Through Strength stays available;
+later quest/reputation conditions may still apply. Native stronger minimum
+requirements and real server offers retain precedence.
+
+Fixed in 0.4.42: Writ of Safe Passage requires a current offer from Guard
+Didier instead of advertising his caravan-related quest as a permanent
+pickup. Guide notes explain the signature and return steps. Broad browsing
+and genuine ready turn-ins are retained.
+
+Fixed in 0.4.41: Shift-hover keeps the readable database objective when
+the client supplies incomplete progress such as an unlabelled 0/1. Named
+progress rows are added beneath the objective; identical text is deduplicated.
+Applies to both world-map and minimap marker tooltips.
+
+Fixed in 0.4.40: Details no longer repeats identical objective lines or labels
+an accepted quest as the wrong race/class. QuestLite's window now has a solid
+background to improve readability over the game and quest log.
+
+New in 0.4.39: a scrollable Details view in the quest chain window, with
+objectives, known requirements, pickup/turn-in locations and live quest-log
+text where available. Quest link prints a native in-game link locally;
+Shift-click inserts it into an open chat draft. No Wowhead link is needed.
+Unaccepted quests may lack full description text in the client/database.
+
+Fixed in 0.4.38: exclude Nami's erroneous Hyjal spawn. Premiere Parts
+retains its Everlook turn-in at 61.3,36.9; Nami pickups and guide locations
+also use the correct spawn. Other NPCs in Hyjal and native database records
+are unchanged.
 
 Updated in 0.4.38: regenerated availability from Questie 12.15.0 and QuestieDB
 Forever 1.1.6. Seven additional quest exclusions, eight Season of Discovery
