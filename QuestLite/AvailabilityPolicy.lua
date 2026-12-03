@@ -3,10 +3,35 @@
 -- IDs checked against Questie v12.6.4 QuestieQuestBlacklist.lua (Forever book
 -- HIDE_ON_MAP entries and InvasionQuests). No Questie runtime is required.
 local _, ns = ...
+-- Verified alternative branches after Battle Recall; either branch can serve
+-- either faction. Do not infer a race split from incomplete native masks.
+ns.questExclusiveOverrides = {[92101]={93510},[93510]={92101}}
+ns.questAlternativeFollowups = {[92101]=96550,[93510]=96550}
+
+-- Verified underground elders; do not infer caves from coordinates or NPC type.
+ns.npcLocationHints = {
+    [256627]="Inside cave: Barkskin Burrow",
+    [256650]="Inside cave: Barkskin Burrow",
+}
+
+-- Nami is in Everlook; the provider also carries an erroneous Mount Hyjal
+-- spawn. Ignore that area for this NPC only, retaining native Winterspring
+-- coordinates and any future locations. No provider-owned table is changed.
+ns.npcIgnoredSpawnAreas = {[228216]={[616]=true}}
+
 -- Remote Contact referrals are not offered to the reporting character. The provider
 -- records alternative referrals but no reliable closure condition. Require a
 -- server offer instead of inventing a Stealing Knowledge breadcrumb flag.
 ns.questAvailabilityNotes = {
+    [99670] = "Reported unlocks involve the Moonglade / Capricious Corvid and Ve'han quest lines; the exact full gate is unverified. Available-only mode requires a current offer from Tiala Whitemane. For turn-in, call Jereman with the Crow Effigy on the bridge at 41.5, 45.3.",
+    [96301] = "Bait the Beast brings Ghansurok's heart to Marn Euhorn. Power Wash appears to follow that delivery, but its exact pickup gate is unverified; available-only mode requires a current offer from Marn. The heart is provided on acceptance, not an inventory requirement for pickup.",
+    [96550] = "Use the Embroidered Scabbard near the Elderwild overlook (8.8, 46.5), speak to the summoned Veteran and hear his story. Turn this in before taking the branch he offers.",
+    [92101] = "After Battle Recall, summon the Veteran with the Embroidered Scabbard at Hyjal 8.8, 46.5. Take his offered branch; this one leads to the Great Lift in Thousand Needles.",
+    [93510] = "After Battle Recall, summon the Veteran with the Embroidered Scabbard at Hyjal 8.8, 46.5. Take his offered branch; this one leads to Lake Everstill in Redridge.",
+    [95769] = "Turn in Blight No More and Final Death to Zet'gan first. Tailoring must be learned; the exact pickup rank is unverified, so a current NPC offer is required.",
+    [92100] = "Conditional spawn: kill a Forgotten Soldier to spawn your own Veteran, then speak to that spirit. A Veteran spawned for another player may not offer you the quest. Available-only mode requires an actual quest offer.",
+    [93952] = "This quest builds Barkskin Burrow reputation; accepting it does not unlock hostile cave quest givers. Kill Deadwood Den Guardians and turn it in to Brerufa for 400 reputation. Avoid killing Barkskin's own guards.",
+    [9165] = "Caravan-related quest, not a permanent pickup. Available-only mode requires a current offer from Guard Didier. After accepting, wait for Field Marshal Chambers to sign the writ, then return to Dispatch Commander Metz.",
     [91734] = "Referral to Jediga and the Stealing Knowledge chain. Availability is conditional; a current offer from Andron Gant is required in available-only mode.",
     [91735] = "Referral to Jediga and the Stealing Knowledge chain. Availability is conditional; a current offer from Jes'rimon is required in available-only mode.",
     [91737] = "Referral to Jediga and the Stealing Knowledge chain. Availability is conditional; a current offer from Magatha Grimtotem is required in available-only mode.",
@@ -27,7 +52,8 @@ ns.legacyQuestReplacements = {
 -- on both factions and Kurll's Deadliest Catch. No Fishing gate on the hide
 -- introduction, and no inferred gate on the Alliance shark quest.
 local fishing = {skill={356,1}, note="Requires Fishing (skill 1). Route: Home on the Range, then Winter Frontier Fishery, then Deadliest Catch. The squid can be bought."}
-ns.questSkillRequirements = {[89228]=fishing,[91610]=fishing,[91611]=fishing}
+ns.questSkillRequirements = {[89228]=fishing,[91610]=fishing,[91611]=fishing,
+    [95769]={skill={197,1},minimumOnly=true,note=ns.questAvailabilityNotes[95769]}}
 -- Forever Timbermaw quests require Neutral, except the Legashi introduction
 -- and repeatable horns. Explicit IDs from the Timbermaw reputation guide;
 -- native nonempty requirements supersede this missing-field fallback.
@@ -37,10 +63,28 @@ for _, id in ipairs({86752,86777,86791,86792,86796,86797,86798,86799,86804,
     86812,86813,86814,86925,86926,86927,87346,92065,92066}) do
     ns.questReputationRequirements[id] = timbermaw
 end
--- Document Box is tradeable: owning it unlocks these deliveries, without
--- requiring this character to complete the Alcaz rescue chain. Native item
--- requirements take precedence when the provider supplies them.
-local documentBox = {items={274041}, note="Requires a Document Box in your bags: buy one, or finish More Valuable Than Gold (Alcaz Prison chain; Westfall 43.4, 67.8). Personal chain completion is optional."}
+-- Cave givers cannot offer these quests while Barkskin Burrow is Hostile.
+-- Unfriendly is a minimum interaction floor, not a claim that all later
+-- quests unlock together. Preserve stronger native requirements when present.
+local barkskin = {minimum={2747,-3000}, minimumOnly=true, note="Further reputation or quest unlocks may apply."}
+-- All fifteen pickups from the seven verified interior givers, including
+-- Fennar's three quests. Brerufa's outside rep-building quests are excluded.
+for _,id in ipairs({91697,93825,93826,93827,93828,93830,93831,93832,93833,93834,
+    94504,95107,95108,95273,96666}) do
+    ns.questReputationRequirements[id]=barkskin
+end
+-- Firsthand report confirms Wicked Wisdom starts at Neutral. Keep this
+-- distinct from reputation OBJECTIVES that must be reached to finish quests.
+ns.questReputationRequirements[93833]={minimum={2747,0},note="Requires Neutral with Barkskin Burrow."}
+-- These are not offered to the reporting Unfriendly character, but their
+-- exact pickup thresholds are not documented. Do not invent Friendly gates.
+for _,id in ipairs({93828,93830,93832,93834,95107,95108,95273,96666}) do
+    ns.questReputationRequirements[id]={minimum={2747,-3000},minimumOnly=true,
+        note="Exact pickup unlock unverified; a current NPC offer is required."}
+end
+-- The tradeable Document Box is required in bags. Keep any prerequisites
+-- supplied by QuestieDB independently of how the player acquired the box.
+local documentBox = {items={274041}, note="Requires a Document Box in your bags: buy one, or finish More Valuable Than Gold (Alcaz Prison chain; Westfall 43.4, 67.8). QuestieDB may also require More Valuable Than Gold to be turned in."}
 ns.questPickupItemRequirements = {
     [96376]=documentBox, -- Nazgrel, Horde.
     [96377]=documentBox, -- Renzik, Alliance.
@@ -77,6 +121,12 @@ ns.chainAlternativeOverrides = {
     [95288] = {93976, 94928}, -- Smuggler's Paradise: Goblin Trader OR A Few Furs for Friz.
 }
 ns.chainPrerequisiteOverrides = {
+    [93825] = {91697}, -- Barkbound Blessings: Meet the Elders turned in.
+    [93826] = {91697}, -- Deal Dread to Deadwood.
+    [93827] = {91697}, -- Windswept Wards.
+
+    [95769] = {95026,92592}, -- Horde Zet'gan: Blight No More AND Final Death.
+
     [91611] = {91610}, -- Kurll: Deadliest Catch follows Winter Frontier Fishery.
     [95183] = {95424}, -- Step One: Rock follows Might Makes Right; that quest follows Land of Giants.
     [93976] = {93788}, -- The Goblin Trader follows Borrowed Blades (Horde).
@@ -176,7 +226,7 @@ ns.zoneDropDestinations = Set({351,485,635,2766}) -- OOX beacons; Pendant of Myz
 ns.pickupPolicy = {
     -- User and independent Forever reports contradict the legacy availability.
     -- Keep the listed level; require an actual offer instead of inventing a gate.
-    offerOnly = Set({3504,3506,3507,91734,91735,91737,97540}),
+    offerOnly = Set({3504,3506,3507,9165,91734,91735,91737,92100,92101,93510,93828,93830,93832,93834,95107,95108,95273,95769,96666,97540,96301,99670}),
     -- Collection bookkeeping creates a false catalog at the library trainers.
     -- The four library milestones are similarly conditional collection entries.
     collection = Set({78124,78127,78142,78143,78145,78146,78147,78148,78149,

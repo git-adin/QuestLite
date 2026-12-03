@@ -105,7 +105,7 @@ function Pin:OnMouseEnter()
     local tip = GetTooltip()
     tip:SetOwner(self, "ANCHOR_CURSOR")
     local shift = IsShiftKeyDown and IsShiftKeyDown()
-    local groups, names = {}, {}
+    local groups, names, locationHints = {}, {}, {}
     for _, id in ipairs(self.ids) do
         local entry = self.data.quests[id]
         local name = entry.label ~= "" and entry.label or labels[entry.kind]
@@ -145,6 +145,11 @@ function Pin:OnMouseEnter()
                 tip:AddLine("Turn-in location; obtain the zone-wide quest-starting drop first.", .65, .8, 1, true)
             elseif entry.dropStarter == "writ" then
                 tip:AddLine("Delivery location; use the writ item in your bags to start this quest.", .65, .8, 1, true)
+            end
+            local locationHint=ns.GetQuestLocationHint(id,entry.kind)
+            if locationHint and not locationHints[locationHint] and not (shift and summary.availabilityNote==locationHint) then
+                tip:AddLine(locationHint,.65,.8,1,true)
+                locationHints[locationHint]=true
             end
             if shift then
                 if entry.dropStarter == true then

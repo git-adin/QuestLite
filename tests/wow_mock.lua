@@ -54,6 +54,9 @@ function methods:SetBackdropColor() end
 function methods:SetBackdropBorderColor() end
 function methods:SetClampedToScreen() end
 function methods:SetWidth() end
+function methods:SetHeight(value) self.height=value end
+function methods:SetScrollChild(child) self.scrollChild=child end
+function methods:SetVerticalScroll(value) self.scroll=value end
 function methods:SetOwner(owner,anchor) self.owner=owner; self.anchor=anchor; self.lines={} end
 function methods:AddLine(text)
     self.lines[#self.lines+1]=text

@@ -61,6 +61,9 @@ local function Get(id, field)
         local rule = ns.questSkillRequirements[id]
         if rule then return rule.skill end
     end
+    if field=="exclusiveTo" and (not value or not next(value)) then
+        return ns.questExclusiveOverrides[id] or value
+    end
     return value
 end
 
@@ -68,6 +71,17 @@ end
 -- Do not flush the entire shared cache or mutate provider-owned results.
 local function Release(entity, id)
     if entity.InvalidateCache then entity.InvalidateCache(id) end
+end
+
+local function EntitySpawns(entity, id)
+    local spawns = entity.spawns(id)
+    local ignored = entity == api.Npc and ns.npcIgnoredSpawnAreas[id]
+    if not ignored or not spawns then return spawns end
+    local filtered = {}
+    for area, points in pairs(spawns) do
+        if not ignored[area] then filtered[area] = points end
+    end
+    return filtered
 end
 
 local function Completed(id)
@@ -121,12 +135,23 @@ local function KnownSpell(id)
     return known
 end
 
+local function FactionStanding(id)
+    local data=C_Reputation and safe(C_Reputation.GetFactionDataByID,id)
+    local standing=data and data.currentStanding
+    local name=data and data.name
+    if not ns.IsFiniteNumber(standing) and GetFactionInfoByID then
+        local ok,legacyName,description,reaction,low,high,value=pcall(GetFactionInfoByID,id)
+        if ok and ns.IsFiniteNumber(value) then standing,name=value,legacyName end
+    end
+    if not ns.IsFiniteNumber(standing) then standing=nil end
+    if ns.IsSecret(name) or type(name)~="string" then name=nil end
+    return standing,name
+end
+
 local function RepPass(requirement, minimum)
     if not requirement then return true end
-    local data = C_Reputation and safe(C_Reputation.GetFactionDataByID, requirement[1])
-    local standing = data and data.currentStanding
-    if standing == nil and GetFactionInfoByID then standing = select(6, GetFactionInfoByID(requirement[1])) end
-    if not ns.IsFiniteNumber(standing) then return false end
+    local standing=FactionStanding(requirement[1])
+    if standing==nil then return false end
     if minimum then return standing >= requirement[2] end
     return standing < requirement[2]
 end
@@ -475,7 +500,7 @@ function ns.BuildMap(mapID, emit, checkpoint, stateKey)
                 return
             end
         end
-        local spawns = entity.spawns(entityID)
+        local spawns = EntitySpawns(entity, entityID)
         local label = fallback or entity.name(entityID)
         local place=ns.questLocationOverrides and ns.questLocationOverrides[id]
         if place and entity==api.Npc and entityID==place.npc then
@@ -610,6 +635,42 @@ function ns.GetQuestSummary(id)
     return summaries[id]
 end
 
+local reputationRanks={{-42000,"Hated"},{-6000,"Hostile"},{-3000,"Unfriendly"},
+    {0,"Neutral"},{3000,"Friendly"},{9000,"Honored"},{21000,"Revered"},{42000,"Exalted"}}
+local function StandingLabel(value,progress)
+    for index=#reputationRanks,1,-1 do
+        local row=reputationRanks[index]
+        if value>=row[1] then
+            local nextRank=reputationRanks[index+1]
+            if progress and nextRank then
+                return string.format("%s (%d/%d)",row[2],value-row[1],nextRank[1]-row[1])
+            end
+            return row[2]
+        end
+    end
+    return tostring(value)
+end
+
+function ns.GetQuestReputationText(id)
+    local required=Get(id,"requiredMinRep")
+    if not required then Release(quest,id); return nil end
+    local native=quest.Get(id,"requiredMinRep")
+    local rule=ns.questReputationRequirements[id]
+    local floor=rule and rule.minimumOnly and not (native and next(native))
+    local current,name=FactionStanding(required[1])
+    name=name or (required[1]==2747 and "Barkskin Burrow" or required[1]==576 and "Timbermaw Hold" or ("Faction #"..required[1]))
+    local threshold=StandingLabel(required[2],false)
+    if not floor then
+        -- Non-boundary numeric requirements still need their exact threshold.
+        local exact=false
+        for _,row in ipairs(reputationRanks) do if row[1]==required[2] then exact=true end end
+        if not exact then threshold=threshold.." at "..required[2] end
+    end
+    Release(quest,id)
+    return name..": requires "..(floor and "at least " or "")..threshold.."; current "..
+        (current and StandingLabel(current,true) or "unknown")..".",current~=nil and current>=required[2]
+end
+
 -- Objective counters do not affect pickup/turn-in markers. Only identity and
 -- completion transitions need to invalidate a map on QUEST_LOG_UPDATE.
 function ns.GetMapStateKey(characterOnly)
@@ -651,6 +712,18 @@ function ns.GetMapStateKey(characterOnly)
     return table.concat(parts, ":")
 end
 
+function ns.GetQuestLocationHint(id,kind)
+    if (id==92100 or id==92101 or id==93510) and kind~="turnin" then return ns.questAvailabilityNotes[id] end
+    local givers=Get(id,kind=="turnin" and "finishedBy" or "startedBy") or {}
+    local hint
+    for _,npcID in ipairs(givers[1] or {}) do
+        hint=ns.npcLocationHints[npcID]
+        if hint then break end
+    end
+    Release(quest,id)
+    return hint
+end
+
 local function QuestLocation(other, player)
         local active = player.active[other]
         local place=ns.questLocationOverrides and ns.questLocationOverrides[other]
@@ -665,7 +738,7 @@ local function QuestLocation(other, player)
         for index, entity in ipairs({api.Npc, api.Object}) do
             for _, entityID in ipairs(givers[index] or {}) do
                 local name = entity.name(entityID) or "Quest giver"
-                for area, points in pairs(entity.spawns(entityID) or {}) do
+                for area, points in pairs(EntitySpawns(entity, entityID) or {}) do
                     for _, point in ipairs(points) do
                         local mapID, dungeon = areaMaps[area], dungeonAreas[area]
                         if dungeon then Release(entity, entityID); return name .. " (inside " .. dungeon[1] .. ")" end
@@ -674,7 +747,8 @@ local function QuestLocation(other, player)
                             and point[1]>=0 and point[1]<=100 and point[2]>=0 and point[2]<=100 then
                             local result = string.format("%s - %s %.1f, %.1f", name,
                                 info and info.name or ("Map " .. mapID), point[1], point[2])
-                            Release(entity, entityID); return result
+                            local hint=entity==api.Npc and ns.npcLocationHints[entityID]
+                            Release(entity, entityID); return result..(hint and (" ("..hint..")") or "")
                         end
                     end
                 end
@@ -838,6 +912,11 @@ function ns.GetNextChainSteps(id)
         if type(other)~="number" or other<=0 or seen[other] then return end
         seen[other]=true
         if ns.legacyQuestReplacements[other] and not player.active[other] and not Completed(other) then return end
+        if ns.questAlternativeFollowups[other] then
+            for _,exclusive in ipairs(Get(other,"exclusiveTo") or {}) do
+                if player.active[exclusive] or Completed(exclusive) then Release(quest,other); return end
+            end
+        end
         local restriction=ns.questRestrictions and ns.questRestrictions[other]
         if not RaceAllows(Get(other,"requiredRaces"),player.race)
             or not MaskAllows(Get(other,"requiredClasses"),player.class)
@@ -852,6 +931,7 @@ function ns.GetNextChainSteps(id)
                 local place=ns.questLocationOverrides and ns.questLocationOverrides[other]
                 candidates[#candidates+1]={id=other,name=name,
                     action=completed and "Completed" or active and (safe(C_QuestLog.IsComplete,other) and "Turn in" or "In quest log")
+                        or ns.questAlternativeFollowups[other]==id and "Alternative follow-up"
                         or place and place.parent==id and "During escort" or "Follow-up",
                     location=(active and "Return to: " or completed and "Original pickup: " or "Pick up: ")..QuestLocation(other,player)}
             end
@@ -939,18 +1019,117 @@ function ns.GetQuestLevelDescription(id)
         summary.minimumKnown and tostring(summary.minimumLevel) or "unknown")
 end
 
+-- On-demand text only: do not change the selected quest or build a text cache.
+function ns.GetQuestLink(id)
+    if not ns.IsFiniteNumber(id) or id<=0 or id~=math.floor(id) then return nil end
+    local link=safe(C_QuestLog and C_QuestLog.GetQuestLink or GetQuestLink,id)
+    if type(link)=="string" and link:find("|Hquest:"..id..":",1,true) then return link end
+    local summary=ns.GetQuestSummary(id)
+    local name=summary.name:gsub("|","||"):gsub("[\r\n]"," ")
+    return string.format("|cffffff00|Hquest:%d:%d|h[%s]|h|r",id,summary.level,name)
+end
+
+function ns.GetQuestDetailsText(id)
+    local summary=ns.GetQuestSummary(id)
+    local player=Snapshot()
+    local wasActive=player.active[id]
+    player.active[id]=nil
+    local pickup=QuestLocation(id,player)
+    player.active[id]=true
+    local turnin=QuestLocation(id,player)
+    player.active[id]=wasActive
+    local lines={"Quest #"..id,"Known requirements (other server conditions may apply)",ns.GetQuestLevelDescription(id),"Pick up: "..pickup,"Turn in: "..turnin}
+    local maximum=Get(id,"requiredMaxLevel")
+    if maximum and maximum>0 then lines[#lines+1]="Maximum pickup level: "..maximum end
+    local skill=Get(id,"requiredSkill")
+    if skill then
+        local names={[356]="Fishing",[165]="Leatherworking",[164]="Blacksmithing",[197]="Tailoring",
+            [171]="Alchemy",[202]="Engineering",[333]="Enchanting",[185]="Cooking",[182]="Herbalism",
+            [186]="Mining",[393]="Skinning",[129]="First Aid"}
+        local floor=ns.questSkillRequirements[id] and ns.questSkillRequirements[id].minimumOnly
+        lines[#lines+1]="Required skill: "..(names[skill[1]] or ("#"..skill[1]))..
+            (floor and ", learned (exact pickup rank unverified)" or (", rank "..skill[2]))
+    end
+    local reputation=ns.GetQuestReputationText(id)
+    if reputation then lines[#lines+1]=reputation end
+    if (Get(id,"requiredClasses") or 0)~=0 or (Get(id,"requiredRaces") or 0)~=0 then
+        if wasActive then
+            lines[#lines+1]="Character eligibility: already accepted in your quest log."
+        elseif Completed(id) then
+            lines[#lines+1]="Character eligibility: quest already completed."
+        else
+            lines[#lines+1]="Race/class restrictions: "..(ns.QuestAppliesToCharacter(id) and "matches this character" or "does not match this character")
+        end
+    end
+    if summary.availabilityNote then lines[#lines+1]=summary.availabilityNote end
+    local hints=ns.GetPrerequisiteHints(id)
+    if #hints>0 then lines[#lines+1]="Required quest turn-ins:"; for _,hint in ipairs(hints) do lines[#lines+1]=hint end end
+    local itemRule=ns.questPickupItemRequirements[id]
+    local items=Get(id,"requiredSourceItems")
+    if (not items or not next(items)) and itemRule then items=itemRule.items end
+    for index,itemID in ipairs(items or {}) do
+        if index>20 then lines[#lines+1]="More required items omitted."; break end
+        lines[#lines+1]="Required item: "..(api.Item.name(itemID) or ("Item #"..itemID))
+        Release(api.Item,itemID)
+    end
+    local description,objective
+    if wasActive and GetQuestLogQuestText then
+        for index=1,safe(C_QuestLog.GetNumQuestLogEntries) or 0 do
+            local info=safe(C_QuestLog.GetInfo,index)
+            if info and not info.isHeader and info.questID==id then
+                local ok,desc,obj=pcall(GetQuestLogQuestText,index)
+                if ok then
+                    if not ns.IsSecret(desc) and type(desc)=="string" then description=desc end
+                    if not ns.IsSecret(obj) and type(obj)=="string" then objective=obj end
+                end
+                break
+            end
+        end
+    end
+    lines[#lines+1]="\nObjectives"
+    local objectives=safe(C_QuestLog.GetQuestObjectives,id)
+    local seenObjectives={}
+    local function Objective(text)
+        if ns.IsSecret(text) or type(text)~="string" then return end
+        local key=text:gsub("%s+"," "):match("^%s*(.-)%s*$")
+        if key~="" and not seenObjectives[key] then
+            seenObjectives[key]=true; lines[#lines+1]=text
+        end
+    end
+    Objective(objective)
+    if objectives and #objectives>0 then
+        for _,row in ipairs(objectives) do Objective(row.text) end
+    elseif not objective or objective=="" then
+        for _,text in ipairs(Get(id,"objectivesText") or {}) do Objective(text) end
+    end
+    lines[#lines+1]="\nQuest text"
+    lines[#lines+1]=description and description~="" and description
+        or "Full quest text is not available here. Accepted quests can provide their text from the game quest log."
+    Release(quest,id)
+    return table.concat(lines,"\n"):sub(1,12000)
+end
+
 function ns.ShowQuestDetails(tooltip, id, bodyOnly)
     if not bodyOnly then tooltip:AddLine(quest.name(id) or ("Quest #" .. id), 1, .82, .18, true) end
     if not bodyOnly then tooltip:AddLine(ns.GetQuestLevelDescription(id), .75, .75, .75, true) end
+    local seen={}
+    local function AddObjective(text,r,g,b)
+        if ns.IsSecret(text) or type(text)~="string" then return end
+        local key=text:gsub("%s+"," "):match("^%s*(.-)%s*$")
+        -- The client sometimes supplies only a counter for an unaccepted quest.
+        -- A bare 0/1 must not replace the readable database objective.
+        if key=="" or key:gsub("[%d%s%p]","")=="" or seen[key] then return end
+        seen[key]=true
+        tooltip:AddLine(text,r,g,b,true)
+    end
+    for _,text in ipairs(Get(id,"objectivesText") or {}) do AddObjective(text,.92,.92,.92) end
     local progress = safe(C_QuestLog.GetQuestObjectives, id)
-    if progress and #progress > 0 then
-        for _, row in ipairs(progress) do
-            tooltip:AddLine(row.text or "", row.finished and .4 or 1, row.finished and 1 or .85, .4, true)
-        end
-    else
-        for _, text in ipairs(Get(id, "objectivesText") or {}) do tooltip:AddLine(text, .92, .92, .92, true) end
+    for _,row in ipairs(progress or {}) do
+        AddObjective(row.text,row.finished and .4 or 1,row.finished and 1 or .85,.4)
     end
     if bodyOnly then tooltip:AddLine(ns.GetQuestLevelDescription(id), .75, .75, .75, true) end
+    local reputation,meets=ns.GetQuestReputationText(id)
+    if reputation then tooltip:AddLine(reputation,meets and .65 or 1,meets and .8 or .4,meets and 1 or .4,true) end
     local note = ns.GetQuestSummary(id).availabilityNote
     if note then tooltip:AddLine(note, .65, .8, 1, true) end
     local hints = ns.GetPrerequisiteHints(id)

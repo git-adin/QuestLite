@@ -1,4 +1,83 @@
-# QuestLite 0.4.38
+# QuestLite 0.4.52
+
+**Barkskin pickups:** Burrow Beetles, Deeproar Down and Shatter the Stonewatchers
+now require an actual offer from their own quest giver in available-only mode.
+The Unfriendly interaction floor does not establish their later pickup unlocks.
+Exact requirements remain unverified. Broad browsing and ready turn-ins remain
+available, and outside reputation-building quests remain visible.
+
+**Return to Jereman and Power Wash:** available-only mode now waits for an actual
+offer from Tiala Whitemane or Marn Euhorn. Guide notes identify the reported
+Jereman/Moonglade and Ve'han quest lines, and the likely Bait the Beast connection
+for Power Wash. Exact full unlock requirements remain unverified. Ready turn-ins
+remain visible; Power Wash's provided heart is not a pickup inventory gate.
+
+**Fennar Mossmane:** Herbs of the Hollow and both Water of Hyjal pickups now
+require a current NPC offer in available-only mode. Unfriendly is only a known
+interaction floor; their exact later reputation/quest unlocks remain unverified.
+Broad browsing and ready turn-ins remain available.
+
+**Writ of Safe Passage:** Didier's caravan quest is conditional. Available-only
+mode shows it only after a current offer from Guard Didier. The guide explains
+waiting for Chambers to sign the writ and returning to Metz. Ready turn-ins
+remain visible.
+
+**Veteran branch choices:** after Battle Recall, the summoned Veteran offers
+Wake Memories **or** Lifted by Legacy. Accepting/completing one hides the
+other pickup and removes it from next-chain guidance. Before choosing, the
+guide labels them as alternatives. Use the Embroidered Scabbard near the
+Hyjal overlook at 8.8,46.5 to summon the Veteran and hear his story. Wake
+Memories sends you to Redridge; Lifted by Legacy sends you to Thousand Needles.
+The Hyjal location is the pickup, not those quests' destination.
+
+**Threading a Solution:** Tailoring must be learned. Its exact pickup rank
+remains unverified, so available-only mode requires a real NPC offer as well
+as the known Blight No More and Final Death turn-ins. No 225/250 rank is guessed.
+
+**Barkskin unlocks and current reputation:** Wicked Wisdom requires **Neutral**.
+Shift-hover and Details show required standing and current rank/progress,
+refreshing when reputation changes. Other known interaction floors are marked
+**at least**, so they are not mistaken for exact unlock thresholds.
+
+Mystic Mix and Burrow Bonding have unverified pickup thresholds; available-only
+mode requires a real NPC offer. Burrow Bonding's Friendly completion objective
+is not used as a pickup requirement. Turn in **Meet the Elders** to unlock
+Deal Dread to Deadwood, Windswept Wards and Barkbound Blessings.
+
+**Location hints:** verified Barkskin elders show **Inside cave: Barkskin
+Burrow** in marker tooltips and quest locations. Anywhere But Here instead
+shows a **Conditional spawn** note: kill a Forgotten Soldier to spawn your own
+Veteran, then speak to that spirit. A spawn belonging to another player may
+not offer you the quest. Several NPC variants share this name; available-only
+mode requires an actual offer of Anywhere But Here before showing its pickup.
+Its marker is a recorded spawn area, not a confirmed
+cave entrance or guaranteed live NPC.
+
+**Threading a Solution:** turn in Horde Blight No More and Final Death to
+Zet'gan first. Both are required; accepting or finishing their objectives
+is insufficient. Tailoring must be learned; the exact pickup rank is unverified and an actual
+NPC offer is required.
+
+**Barkskin Burrow:** all 15 known pickups from the seven cave givers stay hidden while your
+reputation is Hostile. Their guide notes explain the minimum Unfriendly
+interaction requirement; additional reputation or quest steps may still
+apply. Balance Through Strength remains available to build reputation and
+rewards 400 when turned in to Brerufa. Kill Deadwood enemies, not Barkskin
+guards. Accepting the introductory quest alone does not unlock the elders.
+
+**Quest details and in-game links:** click a marker or find a quest under
+**Quest chain**, then choose **Details** for a scrollable view of objectives,
+known requirements, and pickup/turn-in locations. Full quest text is read from
+your log for accepted quests when the client supplies it. Unaccepted quests
+show database objective summaries and a clear notice if full text is missing.
+**Quest link** prints a native clickable quest link in your local chat.
+Shift-click inserts it into an open chat draft. It never sends chat for you.
+Native link display depends on what the client knows about the quest.
+
+**Nami / Premiere Parts:** Nami's misplaced Hyjal location is excluded.
+Premiere Parts shows its ready turn-in in Everlook, Winterspring, at 61.3,
+36.9. The correction also removes Nami's misplaced Red Bag Blues pickup
+from Hyjal, and the quest guide uses her Everlook location.
 
 **Skipped breadcrumb warnings:** when you accept a destination quest, QuestLite
 warns in chat about known breadcrumb introductions you have not accepted or
@@ -40,7 +119,8 @@ refreshes both maps; other quest prerequisites may still apply.
 **State Secrets:** all three deliveries require a Document Box in your bags.
 Buy one from another player, or obtain it through More Valuable Than Gold
 (the Alcaz Prison rescue chain, then Westfall 43.4, 67.8). The guide explains
-this item requirement; completing the rescue chain yourself is optional.
+this item requirement. A QuestieDB version that lists More Valuable Than Gold
+as a prerequisite also requires its turn-in for an available-only marker.
 
 **Oasis / Tooga:** during Tooga's Quest, lead him to the oasis in Tanaris at
 **41, 54** and wait for him to drink, then talk to him. Strict mode shows Oasis
