@@ -67,6 +67,19 @@ local function Get(id, field)
     return value
 end
 
+-- Some provider source items are collected during the quest. Exclude only
+-- verified objective items from pickup checks, retaining any new native items.
+local function PickupSourceItems(id)
+    local items=Get(id,"requiredSourceItems")
+    local objectives=ns.questObjectiveSourceItems[id]
+    if not objectives or not items then return items end
+    local filtered={}
+    for _,itemID in ipairs(items) do
+        if not objectives[itemID] then filtered[#filtered+1]=itemID end
+    end
+    return filtered
+end
+
 -- Release just the row read here, using the provider's public lifecycle API.
 -- Do not flush the entire shared cache or mutate provider-owned results.
 local function Release(entity, id)
@@ -308,7 +321,7 @@ local function Eligible(id, player)
     if PolicyRestricted(id) then return false end
     local itemRule = ns.questPickupItemRequirements[id]
     if itemRule then
-        local items = Get(id, "requiredSourceItems")
+        local items = PickupSourceItems(id)
         if not items or not next(items) then items = itemRule.items end
         for _, itemID in ipairs(items) do
             local count = safe(C_Item and C_Item.GetItemCount or GetItemCount, itemID, false)
@@ -354,7 +367,7 @@ local function Eligible(id, player)
     if not SpecializationPass(Get(id, "requiredSpecialization"), player) then return false end
     if not KnownSpell(Get(id, "requiredSpell")) then return false end
     if not RepPass(Get(id, "requiredMinRep"), true) or not RepPass(Get(id, "requiredMaxRep"), false) then return false end
-    for _, itemID in ipairs(Get(id, "requiredSourceItems") or {}) do
+    for _, itemID in ipairs(PickupSourceItems(id) or {}) do
         local count = safe(C_Item and C_Item.GetItemCount or GetItemCount, itemID)
         if type(count) == "number" and count == 0 then return false end
     end
@@ -1065,7 +1078,7 @@ function ns.GetQuestDetailsText(id)
     local hints=ns.GetPrerequisiteHints(id)
     if #hints>0 then lines[#lines+1]="Required quest turn-ins:"; for _,hint in ipairs(hints) do lines[#lines+1]=hint end end
     local itemRule=ns.questPickupItemRequirements[id]
-    local items=Get(id,"requiredSourceItems")
+    local items=PickupSourceItems(id)
     if (not items or not next(items)) and itemRule then items=itemRule.items end
     for index,itemID in ipairs(items or {}) do
         if index>20 then lines[#lines+1]="More required items omitted."; break end

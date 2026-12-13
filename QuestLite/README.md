@@ -1,4 +1,16 @@
-# QuestLite 0.4.52
+# QuestLite 0.4.54
+
+Legacy Argent Dawn/Naxxramas pickups now require a current NPC offer in
+available-only mode: attunement variants, the five insignia supply chains,
+Metz's Rooster/Craftsman's Writ exchange, Ice/Shadow Guard enchants and all
+reputation variants of Armaments of Battle. Their presence in Forever's database
+and sufficient reputation do not prove live availability. This does not mark them
+permanently removed. Broad browsing and ready turn-ins remain available.
+
+**The Sacred Flame:** Zangen's initial quest now appears before NPC contact
+for eligible Horde characters from level 20. Its Etched Phial is collected during
+the quest, so owning it is not required to display the pickup. Other item gates,
+chain turn-ins, character restrictions and ready turn-ins remain enforced.
 
 **Barkskin pickups:** Burrow Beetles, Deeproar Down and Shatter the Stonewatchers
 now require an actual offer from their own quest giver in available-only mode.
@@ -119,8 +131,7 @@ refreshes both maps; other quest prerequisites may still apply.
 **State Secrets:** all three deliveries require a Document Box in your bags.
 Buy one from another player, or obtain it through More Valuable Than Gold
 (the Alcaz Prison rescue chain, then Westfall 43.4, 67.8). The guide explains
-this item requirement. A QuestieDB version that lists More Valuable Than Gold
-as a prerequisite also requires its turn-in for an available-only marker.
+this item requirement; completing the rescue chain yourself is optional.
 
 **Oasis / Tooga:** during Tooga's Quest, lead him to the oasis in Tanaris at
 **41, 54** and wait for him to drink, then talk to him. Strict mode shows Oasis

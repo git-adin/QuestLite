@@ -388,3 +388,16 @@ and one quest-tag correction. The standalone ForeverDB 0.77.3 comparison was
 also run. Its additional level, giver, location and sequence differences
 remain review candidates. Live verification of the updated exclusion list is
 pending.
+
+## QuestieDB Forever 1.1.14 (QuestLite 0.4.54)
+
+Both installed-provider profiles passed the offline Lua audit on December 13,
+2026. The Paladin chain retained its prerequisite turn-ins with the expanded
+provider race masks. Timbermaw pickups still require Neutral reputation and
+the applicable native prerequisite turn-in. Premiere Parts uses Nami's native
+Everlook coordinates. The audit checks that QuestLite preserves those provider
+records.
+
+Live Forever smoke test pending. Check The Sacred Flame on the world map and
+minimap before speaking to Zangen Stonehoof, and verify that an unconfirmed
+legacy Argent Dawn pickup stays hidden in available-only mode.

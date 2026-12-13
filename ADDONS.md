@@ -12,6 +12,7 @@ Run development and release commands from the add-on's own checkout. The table p
 | AuctionPriceLite | `checkouts/AuctionPriceLite/` | `python tests/test_addon.py` and `python tests/test_package.py` | [AuctionPriceLite](https://github.com/git-adin/AuctionPriceLite) |
 | WritCrateLite | `checkouts/WritCrateLite/` | `python tests/test_writ_crate.py` and `python tests/test_package.py` | [WritCrateLite](https://github.com/git-adin/WritCrateLite) |
 | PetStatusLite | `checkouts/PetStatusLite/` | `python tests/test_addon.py` and `python tests/test_package.py` | [PetStatusLite](https://github.com/git-adin/PetStatusLite) |
+| CraftingPotential | `checkouts/CraftingPotential/` | `python tests/test_addon.py`, `python tests/test_profit.py`, and `python tests/test_package.py` | [CraftingPotential](https://github.com/git-adin/CraftingPotential) |
 
 The loose `AuctionPriceLite/` and `WritCrateLite/` folders at the workspace root are snapshots. Make edits and build from the matching `checkouts/` repository.
 
@@ -27,6 +28,7 @@ The loose `AuctionPriceLite/` and `WritCrateLite/` folders at the workspace root
 | AuctionPriceLite | Player-run scans of the Forever Auction House. See the [player guide](checkouts/AuctionPriceLite/AuctionPriceLite/README.md). |
 | WritCrateLite | Catalog data from Craftman's Helper and ForeverDB, with optional pricing providers. See [data and license](checkouts/WritCrateLite/WritCrateLite/README.md#data-and-license). |
 | PetStatusLite | Hunter pet status and progression from the Forever client. See the [player guide](checkouts/PetStatusLite/PetStatusLite/README.md). |
+| CraftingPotential | Forever profession recipes, optional auction price providers, and bundled disenchant odds. See [model sources](checkouts/CraftingPotential/CraftingPotential/SOURCES.md). |
 
 From any checkout, run `python -m pip install --target .tools -r tests/requirements.txt` for offline Lua tests and `python tools/package.py` for a local build. For a release candidate use `python tools/package.py --tag vX.Y.Z`, replacing the tag with the version in the add-on's TOC. The checkout's own `dist/` contains its installable ZIPs and checksum manifest.
 

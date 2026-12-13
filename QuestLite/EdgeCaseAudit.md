@@ -916,9 +916,44 @@ https://www.wowhead.com/forever/quest=93834/burrow-beetles#comments
 https://www.wowhead.com/forever/quest=95107/deeproar-down
 https://www.wowhead.com/forever/quest=93832/shatter-the-stonewatchers
 
-## QuestieDB 1.1.10 prerequisite retest
+## The Sacred Flame pre-contact false negative (0.4.53)
 
-The installed provider now lists More Valuable Than Gold (96337) for all three
-State Secrets deliveries and 86814 for Timbermaw quest 92065. Offline checks
-verify that the native prerequisites still apply alongside the local inventory
-and reputation gates. The provider rows are unchanged.
+User repeatedly missed Zangen Stonehoof's initial quest 1195; marker appeared
+only after opening his dialogue. Installed QuestieDB requiredSourceItems={5867}
+made Eligible reject the pickup without Etched Phial, while a confirmed offer
+bypassed the check. Quest text explicitly directs players to collect that phial
+from dryads after accepting, then fill it. Level minimum 20, Horde race mask,
+NPC 4721 and native 1195 -> 1196 -> 1197 chain otherwise match the actual offer.
+
+Add an exact quest/item objective exception, filtering copied pickup requirement
+lists only. Keep raw provider data and QuestItems safety data intact. The guide
+no longer describes the phial as a pre-acceptance requirement. Any other native
+source item on this quest, and this same item on unrelated quests, remains a
+pickup inventory gate. Tests cover pre-contact world/minimap availability at
+level 20, level/race/manual hiding, additional/changed native item lists, ready
+turn-in and follow-up gating. Live verification pending.
+https://www.wowhead.com/forever/quest=1195/the-sacred-flame
+https://www.wowhead.com/forever/npc=4721/zangen-stonehoof
+
+## Legacy Argent Dawn / Naxxramas pickup review (0.4.54, 2026-12-12)
+
+Reviewed both user screenshots: Dread Citadel, Elemental Equation, Rooster,
+Cryptstalker Armor, Binding the Dreadnaught, Ice/Shadow Guard, Savage Flora,
+Bonescythe Digs, and Honored superior/epic Armaments. These records exist in
+installed QuestieDB, but data presence does not prove server activation.
+Blizzard's current raid announcement lists Barrow Deeps, Hyjal Summit and Onyxia;
+it does not establish Naxxramas activation. A Forever-specific firsthand report
+on Rooster says its NPC is absent. Other pages carry historical Classic comments;
+those are not confirmation that Forever offers these quests today.
+
+Do not claim all are definitively deleted. Require actual offers for the exact
+25-ID related set (3 attunements, 5 initial + 5 repeat supply exchanges, Rooster
+and its repeat, 2 enchants, 8 armament rank variants). Do not gate unrelated
+Argent Dawn quests or Forever's separate Craftsman's Writ delivery system.
+Existing mandatory native chains still apply to actual offers. Broad browsing
+and ready turn-ins survive; tests cover both maps and representative offers.
+Live smoke check pending.
+
+https://news.blizzard.com/en-us/article/24320506/world-of-warcraft-forever-raids-now-live
+https://www.wowhead.com/forever/quest=9141/they-call-me-the-rooster#comments
+https://www.wowhead.com/forever/quest=9128/the-elemental-equation

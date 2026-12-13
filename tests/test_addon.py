@@ -1100,6 +1100,95 @@ class AddonTests(unittest.TestCase):
             end
         """)
 
+    def test_legacy_argent_dawn_pickups_wait_for_offers_and_keep_turnins(self):
+        self.check("""
+            UnitLevel=function() return 60 end
+            npcs[10]={name='Argent Dawn giver',spawns={[12]={{22,30}}}}
+            local count=0
+            local p={level=60,race=5,class=3,active={},skills={},skillsKnown=true}
+            C_Reputation={GetFactionDataByID=function() return {currentStanding=42000} end}
+            for id in pairs(ns.legacyArgentDawnQuests) do
+                count=count+1
+                quests[id]={name='Legacy Argent quest',startedBy={{10}},finishedBy={{10}},requiredMinRep={529,9000}}
+                assert(not ns.test.Eligible(id,p),'Exalted reputation exposed legacy pickup '..id)
+                p.confirmed={[id]=true}; assert(ns.test.Eligible(id,p)); p.confirmed=nil
+                assert(ns.GetQuestSummary(id).availabilityNote:find('unconfirmed',1,true))
+            end
+            assert(count==25)
+            quests[999]={name='Ordinary Argent quest',startedBy={{10}},requiredMinRep={529,9000}}
+            assert(ns.test.Eligible(999,p),'Ordinary reputation quest hidden')
+            EnableMinimapMock(); ns.InitMinimap()
+            local function Check(wanted,keepOffer,ready)
+                ns.RequestMap(nil,keepOffer and 'MAP_OPEN' or 'FORCE_REFRESH'); Tick(140)
+                for id in pairs(ns.legacyArgentDawnQuests) do
+                    local world,mini=false,false
+                    for _,pin in ipairs(WorldMapFrame.pins) do
+                        if pin.quests[id] then world=true; assert(pin.quests[id].kind==(ready and 'turnin' or 'pickup')) end
+                    end
+                    for _,pin in pairs(ns.testMinimapActive) do if pin.data.quests[id] then mini=true end end
+                    assert(world==not not wanted[id] and mini==not not wanted[id],'Legacy Argent map mismatch: '..id)
+                end
+            end
+            Check({})
+            UnitGUID=function() return 'Creature-0-1-0-0-10-000001' end
+            local offered={{questID=9121},{questID=9224}}
+            C_GossipInfo={GetAvailableQuests=function() return offered end}
+            Fire('GOSSIP_SHOW'); Tick(140); Check({[9121]=true,[9224]=true},true)
+            offered={}; Fire('GOSSIP_SHOW'); Tick(140); Check({},true)
+            ns.db.filterAvailable=false; Check(ns.legacyArgentDawnQuests)
+            ns.db.filterAvailable=true; active={9121,9224}; done[9121]=true; done[9224]=true
+            Check({[9121]=true,[9224]=true},false,true)
+            active={}; done={}; quests[9224].preQuestSingle={999}; p.confirmed={[9224]=true}
+            assert(not ns.test.Eligible(9224,p),'Confirmed offer bypassed native chain')
+            completed[999]=true; assert(ns.test.Eligible(9224,p))
+        """)
+
+    def test_sacred_flame_shows_before_npc_contact_without_objective_phial(self):
+        self.check("""
+            UnitLevel=function() return 20 end
+            UnitRace=function() return 'Undead','Scourge',5 end
+            UnitFactionGroup=function() return 'Horde' end
+            npcs[4721]={name='Zangen Stonehoof',spawns={[12]={{22,30}}}}
+            quests[1195]={name='The Sacred Flame',questLevel=25,requiredLevel=20,requiredRaces=8589934770,
+                startedBy={{4721}},finishedBy={{4721}},requiredSourceItems={5867},nextQuestInChain=1196,
+                objectivesText={'Return a Filled Etched Phial to Zangen Stonehoof.'}}
+            quests[1196]={name='The Sacred Flame',requiredLevel=20,requiredRaces=8589934770,
+                startedBy={{4721}},finishedBy={{4721}},preQuestSingle={1195},sourceItemId=5868}
+            quests[88]={name='Real inventory gate',startedBy={{4721}},requiredSourceItems={5867}}
+            items[5867]={name='Etched Phial'}
+            C_Item={GetItemCount=function() return 0 end}
+            local p={level=19,race=5,class=7,active={},skills={},skillsKnown=true}
+            assert(not ns.test.Eligible(1195,p),'Sacred Flame leaked below level 20')
+            p.level=20; assert(ns.test.Eligible(1195,p),'Objective phial blocks initial pickup')
+            assert(not ns.test.Eligible(88,p),'Other quest inventory gate bypassed')
+            assert(not ns.test.Eligible(1196,p),'Follow-up leaked before turn-in')
+            p.race=1; assert(not ns.test.Eligible(1195,p),'Alliance pickup leaked'); p.race=5
+            EnableMinimapMock(); ns.InitMinimap()
+            local function Check(first,second,turnin)
+                ns.RequestMap(nil,'FORCE_REFRESH'); Tick(140)
+                for i,id in ipairs({1195,1196}) do
+                    local world,mini=false,false
+                    for _,pin in ipairs(WorldMapFrame.pins) do
+                        if pin.quests[id] then world=true; if turnin and i==1 then assert(pin.quests[id].kind=='turnin') end end
+                    end
+                    for _,pin in pairs(ns.testMinimapActive) do if pin.data.quests[id] then mini=true end end
+                    local wanted=i==1 and first or i==2 and second
+                    assert(world==wanted and mini==wanted,'Sacred Flame differs between maps')
+                end
+            end
+            Check(true,false)
+            assert(not ns.GetQuestDetailsText(1195):find('Required item: Etched Phial',1,true))
+            assert(quests[1195].requiredSourceItems[1]==5867,'Native item list mutated')
+            -- Additional or changed native pickup requirements must still apply.
+            quests[1195].requiredSourceItems={5867,999}; Check(false,false)
+            quests[1195].requiredSourceItems={999}; Check(false,false)
+            quests[1195].requiredSourceItems=nil; Check(true,false)
+            quests[1195].requiredSourceItems={5867}
+            active={1195}; done[1195]=true; Check(true,false,true)
+            active={}; done={}; completed[1195]=true; Check(false,true)
+            completed[1195]=nil; ns.db.hiddenQuests[1195]=true; Check(false,false)
+        """)
+
     def test_barkskin_beetles_deeproar_and_stonewatchers_need_matching_offers(self):
         self.check("""
             UnitLevel=function() return 60 end
@@ -3814,7 +3903,7 @@ class AddonTests(unittest.TestCase):
             Check(false)
             active[1]=95664; done[95664]=true; Fire('QUEST_LOG_UPDATE'); Tick(100); Check(false)
             completed[95664]=true; active={}
-            C_Item.GetItemCount=function() return 0 end
+            C_Item={GetItemCount=function() return 0 end}
             Fire('QUEST_TURNED_IN',95664); Tick(100); Check(true)
             completed[95664]=nil; Fire('FORCE_REFRESH'); ns.RequestMap(nil,'FORCE_REFRESH'); Tick(100); Check(false)
             settings.filterAvailable:Change(false); Tick(100); Check(true)
