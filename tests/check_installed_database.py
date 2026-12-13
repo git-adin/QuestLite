@@ -427,7 +427,7 @@ lua.execute(b'''
         assert(LibQuestieDB.Quest.name(id),'Missing Paladin chain record '..id)
         assert(LibQuestieDB.Quest.Get(id,'requiredClasses')==2,'Paladin mask changed '..id)
         local raceMask=LibQuestieDB.Quest.Get(id,'requiredRaces')
-        local widened=id==91858 or id==91859 or id==91860 or id==91862 or id==96204 or id==95111 or id==95125 or id==95126
+        local widened=id~=95036 -- QuestieDB 1.1.14 also widened Into Fenris Keep, The Debt, and Old Fire-Eye.
         assert(raceMask==16 or (widened and raceMask==8589934770),'Unexpected Paladin race mask '..id)
         if index>1 then
             local previous=chain[index-1]
@@ -1037,15 +1037,19 @@ lua.execute(b'''
         local was=completed[id]; completed[id]=nil
         standing=-1; assert(not guide.test.Eligible(id,p),'Hostile Timbermaw pickup leaked: '..id)
         standing=0
-        local hadIntro=completed[86814]
+        local prerequisite=({[86813]=86812,[86812]=86927,[86791]=86752,[92065]=86814})[id]
         local native=LibQuestieDB.Quest.Get(id,'preQuestSingle') or {}
-        if id==92065 and native[1]==86814 then
-            completed[86814]=nil
-            assert(not guide.test.Eligible(id,p),'Native Timbermaw prerequisite ignored')
-            completed[86814]=true
+        local saved
+        if prerequisite and #native==1 and native[1]==prerequisite then
+            saved=completed[prerequisite]
+            completed[prerequisite]=nil
+            assert(not guide.test.Eligible(id,p),'Native Timbermaw prerequisite ignored: '..id)
+            completed[prerequisite]=true
+        else
+            prerequisite=nil
         end
         assert(guide.test.Eligible(id,p),'Neutral Timbermaw quest hidden: '..id)
-        completed[86814]=hadIntro
+        if prerequisite then completed[prerequisite]=saved end
         assert(guide.GetQuestSummary(id).availabilityNote:find('Neutral reputation',1,true))
         completed[id]=was
     end
@@ -1151,21 +1155,28 @@ lua.execute(b'''
     local maps={}
     guide.test.MergeMap(maps,LibQuestieDB.Support.Get('ZoneDB').private.areaIdToUiMapId)
     guide.test.MergeMap(maps,LibQuestieDB.Support.Get('ZoneDB').private.areaIdToUiMapIdOverride)
+    local spawns=n.spawns(228216)
+    local everlook=assert(spawns[618] and spawns[618][1],'Missing native Everlook spawn')
+    local nativeX,nativeY=everlook[1],everlook[2]
+    local hadHyjal=spawns[616]~=nil
     local function Check(mapID,wanted)
         local found=false
         guide.BuildMap(mapID,function(id,kind,label,x,y)
             if id==92008 then
                 found=true
                 assert(kind=='turnin' and label=='Nami')
-                assert(math.abs(x-.6133)<.000001 and math.abs(y-.3692)<.000001)
+                assert(math.abs(x-nativeX/100)<.000001 and math.abs(y-nativeY/100)<.000001,
+                    'Premiere Parts marker differs from native Everlook coordinates')
             end
             if mapID==maps[616] then assert(id~=84146,'Nami Red Bag pickup leaked into Hyjal') end
         end,Checkpoint)
         assert(found==wanted,'Premiere Parts wrong turn-in map')
     end
     Check(maps[616],false); Check(maps[618],true)
-    assert(guide.GetQuestLocation(92008):find('61.3, 36.9',1,true))
-    assert(n.spawns(228216)[616] and n.spawns(228216)[618],'Provider spawns mutated')
+    assert(guide.GetQuestLocation(92008):find(('%.1f, %.1f'):format(nativeX,nativeY),1,true))
+    local restored=n.spawns(228216)
+    assert((restored[616]~=nil)==hadHyjal and restored[618]
+        and restored[618][1][1]==nativeX and restored[618][1][2]==nativeY,'Provider spawns mutated')
     CheckNativeRequirements(92008); CheckNativeRequirements(84146)
     active,done,UnitLevel=oldActive,oldDone,oldLevel
 ''')

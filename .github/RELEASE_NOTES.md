@@ -1,6 +1,16 @@
-# QuestLite 0.4.52
+# QuestLite 0.4.54
 
-Validated against QuestieDB Forever 1.1.10. State Secrets and Timbermaw guidance preserve the installed provider’s prerequisite turn-ins alongside inventory and reputation checks.
+Legacy Argent Dawn/Naxxramas pickups now require a current NPC offer in
+available-only mode: attunement variants, the five insignia supply chains,
+Metz's Rooster/Craftsman's Writ exchange, Ice/Shadow Guard enchants and all
+reputation variants of Armaments of Battle. Their presence in Forever's database
+and sufficient reputation do not prove live availability. This does not mark them
+permanently removed. Broad browsing and ready turn-ins remain available.
+
+Fix The Sacred Flame missing until talking to Zangen Stonehoof. Etched Phial
+5867 is collected during quest 1195, rather than needed before acceptance.
+The pickup now shows for eligible Horde characters from level 20 without
+prior NPC contact. Preserve other item gates and the 1195 -> 1196 -> 1197 chain.
 
 Fix premature Burrow Beetles, Deeproar Down and Shatter the Stonewatchers pickups.
 Available-only mode now requires a current offer from Dala Fairmaw or Elder
@@ -88,10 +98,6 @@ Fixed in 0.4.38: exclude Nami's erroneous Hyjal spawn. Premiere Parts
 retains its Everlook turn-in at 61.3,36.9; Nami pickups and guide locations
 also use the correct spawn. Other NPCs in Hyjal and native database records
 are unchanged.
-
-Updated in 0.4.38: regenerated availability from Questie 12.15.0 and QuestieDB
-Forever 1.1.6. Seven additional quest exclusions, eight Season of Discovery
-classifications and one quest-tag correction.
 
 Fixed in 0.4.37: applied the Remote Contact confirmed-offer rule to Andron
 Gant and Jes'rimon as well as Magatha. Each referral now requires its own

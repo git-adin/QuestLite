@@ -3,6 +3,10 @@
 -- IDs checked against Questie v12.6.4 QuestieQuestBlacklist.lua (Forever book
 -- HIDE_ON_MAP entries and InvasionQuests). No Questie runtime is required.
 local _, ns = ...
+-- Collected during this quest, not needed before accepting it. Keep this
+-- exact quest/item exception separate from genuine pickup inventory gates.
+ns.questObjectiveSourceItems = {[1195]={[5867]=true}} -- The Sacred Flame: Etched Phial.
+
 -- Verified alternative branches after Battle Recall; either branch can serve
 -- either faction. Do not infer a race split from incomplete native masks.
 ns.questExclusiveOverrides = {[92101]={93510},[93510]={92101}}
@@ -82,9 +86,10 @@ for _,id in ipairs({93828,93830,93832,93834,95107,95108,95273,96666}) do
     ns.questReputationRequirements[id]={minimum={2747,-3000},minimumOnly=true,
         note="Exact pickup unlock unverified; a current NPC offer is required."}
 end
--- The tradeable Document Box is required in bags. Keep any prerequisites
--- supplied by QuestieDB independently of how the player acquired the box.
-local documentBox = {items={274041}, note="Requires a Document Box in your bags: buy one, or finish More Valuable Than Gold (Alcaz Prison chain; Westfall 43.4, 67.8). QuestieDB may also require More Valuable Than Gold to be turned in."}
+-- Document Box is tradeable: owning it unlocks these deliveries, without
+-- requiring this character to complete the Alcaz rescue chain. Native item
+-- requirements take precedence when the provider supplies them.
+local documentBox = {items={274041}, note="Requires a Document Box in your bags: buy one, or finish More Valuable Than Gold (Alcaz Prison chain; Westfall 43.4, 67.8). Personal chain completion is optional."}
 ns.questPickupItemRequirements = {
     [96376]=documentBox, -- Nazgrel, Horde.
     [96377]=documentBox, -- Renzik, Alliance.
@@ -240,3 +245,14 @@ ns.pickupPolicy = {
         9299,9300,9301,9302,9304,9310,9317,9318,9320,9321,9333,9334,9335,
         9336,9337,9341,9343}),
 }
+
+-- Legacy Naxxramas-era attunement, insignia supply and reward entries remain
+-- in Forever's data without confirmed live availability. An NPC offer can
+-- activate them; database presence or reputation alone cannot establish it.
+ns.legacyArgentDawnQuests = Set({9121,9122,9123,
+    9124,9125,9126,9127,9128,9129,9131,9132,9136,9137,9141,9142,
+    9211,9213,9221,9222,9223,9224,9225,9226,9227,9228})
+for id in pairs(ns.legacyArgentDawnQuests) do
+    ns.pickupPolicy.offerOnly[id]=true
+    ns.questAvailabilityNotes[id]="Legacy Naxxramas-era quest; current Forever availability is unconfirmed. Available-only mode requires an actual NPC offer. Reputation alone does not confirm this pickup."
+end
